@@ -1,0 +1,16 @@
+# 构建输出
+PhoenixHeadTracker/bin/
+PhoenixHeadTracker/obj/
+.vs/
+
+# 诊断录制数据（体积大，按需保留在本地）
+recordings/
+
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 用户与工具生成文件
+*.user
+_nul
+.vscode/
