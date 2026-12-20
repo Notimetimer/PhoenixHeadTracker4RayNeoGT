@@ -26,14 +26,20 @@ namespace PhoenixHeadTracker
 
         // 设备时间戳单位为 100 微秒，换算成秒的系数
         private const double TickToSeconds = 0.0001;
-        // 启动校准的持续时间，约 5 秒，与界面提示保持一致
-        private const double CalibrationDurationSeconds = 5.0;
+        // 启动校准采集的样本数，约 0.85 秒
+        private const int CalibrationSampleCount = 400;
         // 零偏跟踪的时间常数，单位秒
         private const double BiasTimeConstantSeconds = 10.0;
         // 零偏更新的静止判定阈值，单位 °/s
         private const double BiasUpdateThresholdDps = 0.5;
         // 校准期间允许的角速度标准差上限，超过说明设备在动，需要重新采集
         private const double CalibrationMaxStdDps = 1.5;
+        // 加速度低通系数，抑制重力计算的抖动
+        private const double AccelLowPassAlpha = 0.08;
+        // 弧度转角度系数
+        private const double RadToDeg = 57.29577951308232;
+        // 角度转弧度系数
+        private const double DegToRad = 0.017453292519943295;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct HidDeviceInfo
@@ -84,6 +90,8 @@ namespace PhoenixHeadTracker
         private readonly double[] _gyroBias = new double[3];
         private readonly double[] _biasAccumulator = new double[3];
         private readonly double[] _biasSquareAccumulator = new double[3];
+        private readonly double[] _accAccumulator = new double[3];
+        private readonly double[] _accelFiltered = new double[3];
 
         private IntPtr _device = IntPtr.Zero;
         private Thread _readThread;
@@ -92,10 +100,12 @@ namespace PhoenixHeadTracker
         private volatile bool _calibrating;
         private volatile bool _recalibrationRequested;
         private int _biasSampleCount;
-        private uint _calibrationStartTick;
-        private bool _hasCalibrationStart;
         private uint _lastTick;
         private bool _hasLastTick;
+        private bool _accelReady;
+        // 校准时刻的倾斜校正量，把重力先转正到以 +Y 为竖直的坐标系
+        private double _tiltCos = 1.0;
+        private double _tiltSin = 0.0;
 
         /// <summary>最近一次失败原因，供界面或日志显示。</summary>
         public string LastError { get; private set; }
@@ -370,25 +380,20 @@ namespace PhoenixHeadTracker
                 BeginCalibration();
             }
 
-            // 校准期间只累计零偏，不积分，因此角度保持为零
+            // 校准期间只累计零偏与重力方向，不输出角度
             if (_calibrating)
             {
-                if (!_hasCalibrationStart)
-                {
-                    _calibrationStartTick = tick;
-                    _hasCalibrationStart = true;
-                }
                 _biasAccumulator[0] += gyroX;
                 _biasAccumulator[1] += gyroY;
                 _biasAccumulator[2] += gyroZ;
                 _biasSquareAccumulator[0] += gyroX * gyroX;
                 _biasSquareAccumulator[1] += gyroY * gyroY;
                 _biasSquareAccumulator[2] += gyroZ * gyroZ;
+                _accAccumulator[0] += accX;
+                _accAccumulator[1] += accY;
+                _accAccumulator[2] += accZ;
                 _biasSampleCount++;
-
-                // 按设备时间戳累计，满 5 秒即结束，不受采样率波动影响
-                uint elapsedTicks = unchecked(tick - _calibrationStartTick);
-                if (elapsedTicks >= CalibrationDurationSeconds * 10000.0)
+                if (_biasSampleCount >= CalibrationSampleCount)
                 {
                     FinishCalibration();
                 }
@@ -413,18 +418,89 @@ namespace PhoenixHeadTracker
             }
 
             UpdateBias(gyroX, gyroY, gyroZ, dt);
+            UpdateAccelFilter(accX, accY, accZ);
 
-            // 轴映射来自实测：Pitch 主导 gyroX，Yaw 主导 gyroY，Roll 主导 gyroZ
+            // Yaw 仍由角速度积分；Pitch/Roll 全部来自加速度计的重力方向
             double yawRate = gyroY - _gyroBias[1];
-            double pitchRate = -(gyroX - _gyroBias[0]);
-            double rollRate = gyroZ - _gyroBias[2];
+            double roll;
+            double pitch;
+            UpdateTilt(out roll, out pitch);
 
             lock (_sync)
             {
+                _euler[0] = (float)roll;
+                _euler[1] = (float)pitch;
                 _euler[2] += (float)(yawRate * dt);
-                _euler[1] += (float)(pitchRate * dt);
-                _euler[0] += (float)(rollRate * dt);
             }
+        }
+
+        /// <summary>
+        /// 用重力方向求 Pitch/Roll。
+        /// 先把重力绕 X 轴转正，使校准时刻的重力落在 +Y，
+        /// 于是 Roll 为 X/Y 平面极角（值域 ±180，翻转点正好在 Pitch ±90），
+        /// Pitch 由 Z 分量取反正弦（±90 内单调，越过 ±90 后折回）。
+        /// </summary>
+        private void UpdateTilt(out double roll, out double pitch)
+        {
+            double mx = _accelFiltered[0];
+            double my = _accelFiltered[1];
+            double mz = _accelFiltered[2];
+
+            // Rx(-tilt) 作用后的 Y、Z 分量，X 分量在绕 X 旋转时不变
+            double uy = _tiltCos * my + _tiltSin * mz;
+            double uz = -_tiltSin * my + _tiltCos * mz;
+
+            double norm = Math.Sqrt(mx * mx + my * my + mz * mz);
+            if (norm < 1e-6)
+            {
+                roll = 0.0;
+                pitch = 0.0;
+                return;
+            }
+
+            roll = Math.Atan2(mx, uy) * RadToDeg;
+
+            double sinPitch = -uz / norm;
+            if (sinPitch > 1.0)
+            {
+                sinPitch = 1.0;
+            }
+            else if (sinPitch < -1.0)
+            {
+                sinPitch = -1.0;
+            }
+            pitch = Math.Asin(sinPitch) * RadToDeg;
+        }
+
+        /// <summary>把角度归一化到 ±180 度。</summary>
+        private static double Wrap180(double degrees)
+        {
+            double value = degrees % 360.0;
+            if (value > 180.0)
+            {
+                value -= 360.0;
+            }
+            else if (value < -180.0)
+            {
+                value += 360.0;
+            }
+            return value;
+        }
+
+        /// <summary>对加速度做一阶低通，减小重力计算的抖动。</summary>
+        private void UpdateAccelFilter(double accX, double accY, double accZ)
+        {
+            if (!_accelReady)
+            {
+                _accelFiltered[0] = accX;
+                _accelFiltered[1] = accY;
+                _accelFiltered[2] = accZ;
+                _accelReady = true;
+                return;
+            }
+            _accelFiltered[0] += (accX - _accelFiltered[0]) * AccelLowPassAlpha;
+            _accelFiltered[1] += (accY - _accelFiltered[1]) * AccelLowPassAlpha;
+            _accelFiltered[2] += (accZ - _accelFiltered[2]) * AccelLowPassAlpha;
         }
 
         /// <summary>
@@ -445,8 +521,9 @@ namespace PhoenixHeadTracker
         {
             Array.Clear(_biasAccumulator, 0, _biasAccumulator.Length);
             Array.Clear(_biasSquareAccumulator, 0, _biasSquareAccumulator.Length);
+            Array.Clear(_accAccumulator, 0, _accAccumulator.Length);
+            _accelReady = false;
             _biasSampleCount = 0;
-            _hasCalibrationStart = false;
             _biasReady = false;
             _hasLastTick = false;
             lock (_sync)
@@ -481,6 +558,27 @@ namespace PhoenixHeadTracker
             _gyroBias[0] = _biasAccumulator[0] / count;
             _gyroBias[1] = _biasAccumulator[1] / count;
             _gyroBias[2] = _biasAccumulator[2] / count;
+
+            // 记录校准时刻的重力方向作为倾角零点，抵消眼镜佩戴倾斜
+            double gx = _accAccumulator[0] / count;
+            double gy = _accAccumulator[1] / count;
+            double gz = _accAccumulator[2] / count;
+            if (Math.Sqrt(gx * gx + gy * gy + gz * gz) < 1e-6)
+            {
+                gx = 0.0;
+                gy = 1.0;
+                gz = 0.0;
+            }
+            _accelFiltered[0] = gx;
+            _accelFiltered[1] = gy;
+            _accelFiltered[2] = gz;
+            _accelReady = true;
+
+            // 记录校准时刻的倾斜量，用于把重力转正到 +Y 竖直坐标系
+            double tiltAngle = Math.Atan2(gz, gy);
+            _tiltCos = Math.Cos(tiltAngle);
+            _tiltSin = Math.Sin(tiltAngle);
+
             _biasReady = true;
             _hasLastTick = false;
             _calibrating = false;

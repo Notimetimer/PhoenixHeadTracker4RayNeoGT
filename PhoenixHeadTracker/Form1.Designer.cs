@@ -1,4 +1,4 @@
-﻿namespace PhoenixHeadTracker
+﻿﻿namespace PhoenixHeadTracker
 {
     partial class Form1
     {
@@ -200,8 +200,9 @@
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(667, 40);
             this.label3.TabIndex = 14;
-            this.label3.Text = "Put on your glasses, Press Connect. Keep still and wait 5+ seconds for sensor cal" +
-    "ibration after connection.";
+            this.label3.Text = "Put on your glasses, Press Connect. Hold still about 1 second for auto cal" +
+    "ibration; staying still longer further reduces drift. Roll data is not used fo" +
+    "r mouse track and Opentrack UDP.";
             // 
             // labelMatchYaw
             // 
