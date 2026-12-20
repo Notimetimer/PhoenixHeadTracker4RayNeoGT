@@ -55,7 +55,7 @@ python rayneo_turn_calibrate.py
 完成后会生成：
 
 - 原始标定样本：`recordings\rayneo_turn_calibration_时间戳.csv`
-- 主配置文件：`PhoenixHeadTracker\bin\x64\Release\rayneo_mag_calibration.json`
+- 主配置文件：项目根目录的 `rayneo_mag_calibration.json`（与 Python 脚本和打包的 EXE 同级）
 
 ### 3. 拟合完整椭球并检查验证结果
 
@@ -67,11 +67,13 @@ python rayneo_constrained_fit.py
 
 该脚本会读取上一步主配置中记录的 CSV 路径，执行完整椭球拟合和留一轮交叉验证，并生成：
 
-`PhoenixHeadTracker\bin\x64\Release\rayneo_constrained_calibration.json`
+项目根目录的 `rayneo_constrained_calibration.json`（与主配置同级）
 
 同时会更新主配置中的参考信息。**必须确认命令行显示 `交叉验证: 通过` 后再继续。** 如果没有通过，请改善磁环境、让三轮头姿差异更明显并重新采集，不要直接使用未通过验证的配置。
 
 ### 4. 启动软件并连接 opentrack
+
+标定生成的两个 JSON 位于项目根目录，而 C# 软件只读取自己所在目录的配置。因此启动前，请把 `rayneo_mag_calibration.json` 和 `rayneo_constrained_calibration.json` 复制到 `PhoenixHeadTracker\bin\x64\Release`，与 `PhoenixHeadTracker.exe` 放在一起。
 
 确认 `PhoenixHeadTracker\bin\x64\Release` 中至少保留以下文件：
 

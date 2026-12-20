@@ -48,10 +48,10 @@ HID Path 中的实例部分与电脑和 USB 拓扑有关，换电脑后不要硬
 - Python 3.12.x，脚本也通过了 Python 3.8 语法规则解析。
 - matplotlib 3.10.8。
 - VertoXR 0.2.17+25。
-- VertoXR 安装目录：`F:\Program Files\verto_xr\`。
-- VertoXR 后端：`F:\Program Files\verto_xr\binaries\uni_ar_space.exe`。
-- VertoXR 日志：`C:\Users\LYH\AppData\Local\verto_xr\logs\`。
-- VertoXR 配置：`C:\Users\LYH\AppData\Roaming\verto_xr\storage\`。
+- VertoXR 安装目录：`<VertoXR 安装目录>\`。
+- VertoXR 后端：`<VertoXR 安装目录>\binaries\uni_ar_space.exe`。
+- VertoXR 日志：`%LOCALAPPDATA%\verto_xr\logs\`。
+- VertoXR 配置：`%APPDATA%\verto_xr\storage\`。
 
 这些用户目录和安装盘符只适用于原电脑。
 
@@ -642,7 +642,7 @@ python rayneo_sensor_recorder.py
 ### USBPcap 安装现状（重启后仍不可用）
 
 - 已安装 USBPcap 1.5.4.0，安装包数字签名验证为 `Valid`，签发者为 Tomasz Moś（desowin）。
-- 安装目录：`C:\Program Files\USBPcap\`，含 `USBPcapCMD.exe`。
+- 安装目录：`%ProgramFiles%\USBPcap\`，含 `USBPcapCMD.exe`。
 - 服务 `USBPcap` 状态 `Running`，启动类型 `Manual`。
 - USB 类过滤器已注册：`UpperFilters = hrdevmon, USBPcap`。
 - 已执行 `USBPcapCMD.exe -I` 写入 USB 3.0 所需的 `NonStandardHWIDs` 键。

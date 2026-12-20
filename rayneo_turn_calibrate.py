@@ -25,6 +25,7 @@ from rayneo_sensor_recorder import (
     PacketAssembler,
     parse_sensor_packet,
 )
+from rayneo_paths import PROJECT_ROOT, find_hidapi, relative_path
 from rayneo_calib_tools import (
     cross,
     dot,
@@ -308,13 +309,13 @@ def main():
     parser = argparse.ArgumentParser(description="RayNeo 静止 + 三姿势转圈标定")
     parser.add_argument("--turns", type=float, default=2.0, help="每轮净转圈数")
     parser.add_argument("--point-step-deg", type=float, default=2.0, help="相邻记录点的角间距")
-    root = Path(__file__).resolve().parent
-    default_output = root / "PhoenixHeadTracker" / "bin" / "x64" / "Release" / "rayneo_mag_calibration.json"
+    root = PROJECT_ROOT
+    default_output = root / "rayneo_mag_calibration.json"
     parser.add_argument("--output", type=Path, default=default_output)
     parser.add_argument("--samples", type=Path, default=None)
     args = parser.parse_args()
 
-    dll_path = root / "PhoenixHeadTracker" / "bin" / "x64" / "Release" / "hidapi.dll"
+    dll_path = find_hidapi()
     samples = []
     reader = Reader(dll_path)
     reader.open()
@@ -421,7 +422,7 @@ def main():
             "center3": list(t["center3"]), "radius_uT": t["radius"],
             "residual_uT": t["rms"], "coverage_deg": t["coverage"],
         } for t in turns],
-        "samples_csv": str(samples_path),
+        "samples_csv": relative_path(samples_path),
     }
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")

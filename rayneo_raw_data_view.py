@@ -22,6 +22,7 @@ import tkinter as tk
 from matplotlib.backends.backend_tkagg import FigureCanvasTkAgg
 from tkinter import messagebox, ttk
 
+from rayneo_paths import find_hidapi
 from rayneo_sensor_recorder import (
     COMMAND_IMU_OFF,
     COMMAND_IMU_ON,
@@ -327,8 +328,7 @@ def main():
     matplotlib.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
     matplotlib.rcParams["axes.unicode_minus"] = False
 
-    script_dir = Path(__file__).resolve().parent
-    dll_path = script_dir / "PhoenixHeadTracker" / "bin" / "x64" / "Release" / "hidapi.dll"
+    dll_path = find_hidapi()
     if not dll_path.exists():
         raise SystemExit("找不到 hidapi.dll: {}".format(dll_path))
 

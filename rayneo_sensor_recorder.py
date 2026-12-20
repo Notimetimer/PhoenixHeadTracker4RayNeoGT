@@ -13,6 +13,8 @@ from datetime import datetime
 from pathlib import Path
 from typing import Optional
 
+from rayneo_paths import PROJECT_ROOT, find_hidapi
+
 PACKET_MAGIC = 0x99
 PACKET_SENSOR = 0x65
 PACKET_RESPONSE = 0xC8
@@ -528,13 +530,12 @@ def main():
     parser.add_argument(
         "--output-dir",
         type=Path,
-        default=Path(__file__).resolve().parent / "recordings",
+        default=PROJECT_ROOT / "recordings",
         help="CSV 输出目录",
     )
     args = parser.parse_args()
 
-    script_dir = Path(__file__).resolve().parent
-    dll_path = script_dir / "PhoenixHeadTracker" / "bin" / "x64" / "Release" / "hidapi.dll"
+    dll_path = find_hidapi()
     if not dll_path.exists():
         parser.error(f"找不到 hidapi.dll: {dll_path}")
 

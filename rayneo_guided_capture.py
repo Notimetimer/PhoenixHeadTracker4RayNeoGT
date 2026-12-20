@@ -17,6 +17,7 @@ from datetime import datetime
 from pathlib import Path
 
 import rayneo_sensor_recorder as recorder
+from rayneo_paths import PROJECT_ROOT, find_hidapi
 
 STEPS = [
     ("front", "请面向正前方，保持不动"),
@@ -147,8 +148,8 @@ def main():
     parser.add_argument("--output-dir", type=Path, default=None, help="CSV 输出目录")
     args = parser.parse_args()
 
-    script_dir = Path(__file__).resolve().parent
-    dll_path = script_dir / "PhoenixHeadTracker" / "bin" / "x64" / "Release" / "hidapi.dll"
+    script_dir = PROJECT_ROOT
+    dll_path = find_hidapi()
     if not dll_path.exists():
         parser.error("找不到 hidapi.dll: {}".format(dll_path))
 

@@ -1,5 +1,4 @@
 *.csv
-*.json
 *.pyc
 /.vs
 _nul
@@ -13,3 +12,4 @@ obj/
 __pycache__/
 /PhoenixHeadTracker/bin/Debug/
 /PhoenixHeadTracker/bin/x64/Debug/
+/recordings

@@ -14,6 +14,7 @@ plt.rcParams["font.sans-serif"] = ["Microsoft YaHei", "SimHei", "DejaVu Sans"]
 plt.rcParams["axes.unicode_minus"] = False
 
 from rayneo_calib_tools import mag_to_imu, unit
+from rayneo_paths import PROJECT_ROOT, resolve_path
 
 
 def load_samples(path):
@@ -46,13 +47,13 @@ def mean_acc(samples):
 
 def main():
     parser = argparse.ArgumentParser(description="体轴、IMU 轴与磁轴三维方向图")
-    root = Path(__file__).resolve().parent
+    root = PROJECT_ROOT
     parser.add_argument("samples", type=Path, nargs="?", default=None,
                         help="标定样本 CSV；省略时读取配置记录或最新标定文件")
     parser.add_argument("--config", type=Path,
-                        default=root / "PhoenixHeadTracker" / "bin" / "x64" / "Release" / "rayneo_mag_calibration.json")
+                        default=root / "rayneo_mag_calibration.json")
     parser.add_argument("--fit", type=Path,
-                        default=root / "PhoenixHeadTracker" / "bin" / "x64" / "Release" / "rayneo_constrained_calibration.json",
+                        default=root / "rayneo_constrained_calibration.json",
                         help="物理约束椭球拟合结果")
     args = parser.parse_args()
 
@@ -65,9 +66,9 @@ def main():
 
     samples_path = args.samples
     if samples_path is None and fit.get("source_csv"):
-        samples_path = Path(fit["source_csv"])
+        samples_path = resolve_path(fit["source_csv"])
     if samples_path is None and config.get("samples_csv"):
-        samples_path = Path(config["samples_csv"])
+        samples_path = resolve_path(config["samples_csv"])
     if samples_path is None:
         candidates = list((root / "recordings").glob("rayneo_turn_calibration_*.csv"))
         if candidates:

@@ -24,6 +24,7 @@ from rayneo_calib_tools import (
     unit,
 )
 from rayneo_turn_calibrate import plane_basis, robust_circle, solve_offset
+from rayneo_paths import PROJECT_ROOT, relative_path, resolve_path
 
 INPUT_SCALE = 50.0
 
@@ -210,16 +211,15 @@ def serializable_model(model):
 
 
 def main():
-    root = Path(__file__).resolve().parent
-    release = root / "PhoenixHeadTracker" / "bin" / "x64" / "Release"
+    root = PROJECT_ROOT
     parser = argparse.ArgumentParser(description="物理约束磁椭球拟合与留一轮验证")
-    parser.add_argument("--config", type=Path, default=release / "rayneo_mag_calibration.json")
+    parser.add_argument("--config", type=Path, default=root / "rayneo_mag_calibration.json")
     parser.add_argument("--samples", type=Path, default=None)
-    parser.add_argument("--output", type=Path, default=release / "rayneo_constrained_calibration.json")
+    parser.add_argument("--output", type=Path, default=root / "rayneo_constrained_calibration.json")
     args = parser.parse_args()
 
     source_config = json.loads(args.config.read_text(encoding="utf-8"))
-    samples_path = args.samples or Path(source_config["samples_csv"])
+    samples_path = args.samples or resolve_path(source_config["samples_csv"])
     still, turns = load_samples(samples_path)
     stages = sorted(turns)
     verticals = {stage: project_turn(turns[stage])["vertical"] for stage in stages}
@@ -275,7 +275,7 @@ def main():
     result.update({
         "version": 1,
         "created": datetime.now().isoformat(timespec="seconds"),
-        "source_csv": str(samples_path),
+        "source_csv": relative_path(samples_path),
         "axis_mapping": "IMU = (-magY, +magX, -magZ)",
         "cross_validation": folds,
         "max_center_difference_uT": max_center_difference,
@@ -318,7 +318,14 @@ def main():
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     backup = root / "recordings" / ("rayneo_mag_calibration_before_{}.json".format(timestamp))
+    backup.parent.mkdir(parents=True, exist_ok=True)
     backup.write_text(json.dumps(source_config, ensure_ascii=False, indent=2), encoding="utf-8")
+
+    # 主配置与椭球配置默认同目录；同目录只写文件名，C# 按 EXE 目录、Python 按配置目录都能解析
+    try:
+        fit_reference = args.output.resolve().relative_to(args.config.resolve().parent).as_posix()
+    except ValueError:
+        fit_reference = str(args.output.resolve())
 
     updated = dict(source_config)
     updated.update({
@@ -341,8 +348,8 @@ def main():
             "residual_uT": item["rms"],
             "coverage_deg": item["coverage"],
         } for stage, item in zip(stages, projections)],
-        "samples_csv": str(samples_path),
-        "constrained_fit_file": str(args.output),
+        "samples_csv": relative_path(samples_path),
+        "constrained_fit_file": fit_reference,
     })
     args.config.write_text(json.dumps(updated, ensure_ascii=False, indent=2), encoding="utf-8")
     print("实时硬磁配置已修正并写入", args.config)

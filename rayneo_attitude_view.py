@@ -9,6 +9,7 @@ from pathlib import Path
 from tkinter import ttk
 
 import rayneo_calib_tools as calib
+from rayneo_paths import PROJECT_ROOT, find_hidapi
 from rayneo_turn_calibrate import Reader
 
 
@@ -162,8 +163,7 @@ class AttitudeApp:
         self.status_label.config(text="正在停止…")
 
     def read_loop(self):
-        root = Path(__file__).resolve().parent
-        dll_path = root / "PhoenixHeadTracker" / "bin" / "x64" / "Release" / "hidapi.dll"
+        dll_path = find_hidapi()
         reader = Reader(dll_path)
         try:
             reader.open()
@@ -241,8 +241,8 @@ class AttitudeApp:
 
 
 def main():
-    root_dir = Path(__file__).resolve().parent
-    config_path = root_dir / "PhoenixHeadTracker" / "bin" / "x64" / "Release" / "rayneo_mag_calibration.json"
+    root_dir = PROJECT_ROOT
+    config_path = root_dir / "rayneo_mag_calibration.json"
     if not config_path.exists():
         raise SystemExit("找不到标定配置：{}，请先运行 rayneo_turn_calibrate.py".format(config_path))
     root = tk.Tk()
