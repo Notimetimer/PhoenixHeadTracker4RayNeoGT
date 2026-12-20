@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Runtime.InteropServices;
+using System.Runtime.Serialization;
+using System.Runtime.Serialization.Json;
 using System.Threading;
 
 namespace PhoenixHeadTracker
@@ -84,6 +87,39 @@ namespace PhoenixHeadTracker
             public static extern int hid_read_timeout(IntPtr device, byte[] data, UIntPtr length, int milliseconds);
         }
 
+        [DataContract]
+        private sealed class MagCalibrationConfig
+        {
+            [DataMember(Name = "constrained_fit_file")]
+            public string ConstrainedFitFile;
+            [DataMember(Name = "yaw_sign")]
+            public double? YawSign;
+        }
+
+        [DataContract]
+        private sealed class ConstrainedCalibrationConfig
+        {
+            [DataMember(Name = "accepted")]
+            public bool Accepted;
+            [DataMember(Name = "center_imu")]
+            public double[] CenterImu;
+            [DataMember(Name = "matrix")]
+            public double[][] Matrix;
+            [DataMember(Name = "input_scale")]
+            public double InputScale;
+            [DataMember(Name = "reference")]
+            public CalibrationReference Reference;
+        }
+
+        [DataContract]
+        private sealed class CalibrationReference
+        {
+            [DataMember(Name = "gravity")]
+            public double[] Gravity;
+            [DataMember(Name = "heading_deg")]
+            public double HeadingDeg;
+        }
+
         private readonly object _sync = new object();
         private readonly List<byte> _buffer = new List<byte>(256);
         private readonly float[] _euler = new float[3];
@@ -92,6 +128,11 @@ namespace PhoenixHeadTracker
         private readonly double[] _biasSquareAccumulator = new double[3];
         private readonly double[] _accAccumulator = new double[3];
         private readonly double[] _accelFiltered = new double[3];
+        private double[] _magCenterImu = new double[3];
+        private double[][] _magCorrection;
+        private double _magInputScale = 50.0;
+        private double _headingRef;
+        private double _yawSign = 1.0;
 
         private IntPtr _device = IntPtr.Zero;
         private Thread _readThread;
@@ -134,12 +175,18 @@ namespace PhoenixHeadTracker
             }
 
             LastError = null;
+            if (!LoadCalibration())
+            {
+                return false;
+            }
+
             _buffer.Clear();
             _hasLastTick = false;
             _biasReady = false;
             _biasSampleCount = 0;
             _recalibrationRequested = false;
-            _calibrating = true;
+            _calibrating = false;
+            _accelReady = false;
             Array.Clear(_gyroBias, 0, _gyroBias.Length);
             Array.Clear(_biasAccumulator, 0, _biasAccumulator.Length);
             Array.Clear(_euler, 0, _euler.Length);
@@ -287,6 +334,95 @@ namespace PhoenixHeadTracker
             return report;
         }
 
+        private static T ReadJson<T>(string path)
+        {
+            using (FileStream stream = File.OpenRead(path))
+            {
+                DataContractJsonSerializer serializer = new DataContractJsonSerializer(typeof(T));
+                return (T)serializer.ReadObject(stream);
+            }
+        }
+
+        private bool LoadCalibration()
+        {
+            try
+            {
+                string directory = AppDomain.CurrentDomain.BaseDirectory;
+                string primaryPath = Path.Combine(directory, "rayneo_mag_calibration.json");
+                MagCalibrationConfig primary = ReadJson<MagCalibrationConfig>(primaryPath);
+                if (primary == null)
+                {
+                    throw new InvalidDataException("主标定配置为空");
+                }
+
+                string constrainedPath = primary.ConstrainedFitFile;
+                if (string.IsNullOrWhiteSpace(constrainedPath))
+                {
+                    constrainedPath = Path.Combine(directory, "rayneo_constrained_calibration.json");
+                }
+                else if (!Path.IsPathRooted(constrainedPath))
+                {
+                    constrainedPath = Path.Combine(directory, constrainedPath);
+                }
+
+                ConstrainedCalibrationConfig data = ReadJson<ConstrainedCalibrationConfig>(constrainedPath);
+                if (data == null || !data.Accepted || data.Reference == null)
+                {
+                    throw new InvalidDataException("完整椭球标定未通过验证或缺少参考航向");
+                }
+                if (data.CenterImu == null || data.CenterImu.Length != 3 ||
+                    data.Matrix == null || data.Matrix.Length != 3 ||
+                    data.Reference.Gravity == null || data.Reference.Gravity.Length != 3 ||
+                    !IsFinite(data.InputScale) || data.InputScale <= 0.0 ||
+                    !IsFinite(data.Reference.HeadingDeg))
+                {
+                    throw new InvalidDataException("完整椭球标定参数不完整");
+                }
+
+                double gravityNorm = 0.0;
+                for (int axis = 0; axis < 3; axis++)
+                {
+                    if (data.Matrix[axis] == null || data.Matrix[axis].Length != 3 ||
+                        !IsFinite(data.CenterImu[axis]) || !IsFinite(data.Reference.Gravity[axis]))
+                    {
+                        throw new InvalidDataException("完整椭球标定参数无效");
+                    }
+                    gravityNorm += data.Reference.Gravity[axis] * data.Reference.Gravity[axis];
+                    for (int column = 0; column < 3; column++)
+                    {
+                        if (!IsFinite(data.Matrix[axis][column]))
+                        {
+                            throw new InvalidDataException("完整椭球校正矩阵无效");
+                        }
+                    }
+                }
+                if (gravityNorm < 1e-12)
+                {
+                    throw new InvalidDataException("标定参考重力为零");
+                }
+
+                _magCenterImu = data.CenterImu;
+                _magCorrection = data.Matrix;
+                _magInputScale = data.InputScale;
+                _headingRef = data.Reference.HeadingDeg;
+                _yawSign = primary.YawSign ?? 1.0;
+                if (!IsFinite(_yawSign))
+                {
+                    throw new InvalidDataException("Yaw 符号配置无效");
+                }
+
+                double tiltAngle = Math.Atan2(data.Reference.Gravity[2], data.Reference.Gravity[1]);
+                _tiltCos = Math.Cos(tiltAngle);
+                _tiltSin = Math.Sin(tiltAngle);
+                return true;
+            }
+            catch (Exception exc)
+            {
+                LastError = "加载 RayNeo 完整椭球标定失败: " + exc.Message;
+                return false;
+            }
+        }
+
         /// <summary>
         /// 后台读取循环：读取原始报告、组帧、解析并积分。
         /// </summary>
@@ -362,17 +498,21 @@ namespace PhoenixHeadTracker
             double accX = BitConverter.ToSingle(packet, 4);
             double accY = BitConverter.ToSingle(packet, 8);
             double accZ = BitConverter.ToSingle(packet, 12);
-            double gyroX = BitConverter.ToSingle(packet, 16);
-            double gyroY = BitConverter.ToSingle(packet, 20);
-            double gyroZ = BitConverter.ToSingle(packet, 24);
-            uint tick = BitConverter.ToUInt32(packet, 40);
+            // double gyroX = BitConverter.ToSingle(packet, 16);
+            // double gyroY = BitConverter.ToSingle(packet, 20);
+            // double gyroZ = BitConverter.ToSingle(packet, 24);
+            // uint tick = BitConverter.ToUInt32(packet, 40);
+            double magX = BitConverter.ToSingle(packet, 32);
+            double magY = BitConverter.ToSingle(packet, 36);
+            double magZ = BitConverter.ToSingle(packet, 52);
 
             if (!IsFinite(accX) || !IsFinite(accY) || !IsFinite(accZ) ||
-                !IsFinite(gyroX) || !IsFinite(gyroY) || !IsFinite(gyroZ))
+                !IsFinite(magX) || !IsFinite(magY) || !IsFinite(magZ))
             {
                 return;
             }
 
+            /*
             // 收到重校准请求时，先清零姿态再重新采集静止样本
             if (_recalibrationRequested)
             {
@@ -399,7 +539,9 @@ namespace PhoenixHeadTracker
                 }
                 return;
             }
+            */
 
+            /*
             // 首帧只记录时间戳，避免产生一个巨大的 dt
             if (!_hasLastTick)
             {
@@ -418,19 +560,30 @@ namespace PhoenixHeadTracker
             }
 
             UpdateBias(gyroX, gyroY, gyroZ, dt);
+            */
             UpdateAccelFilter(accX, accY, accZ);
 
+            /*
             // Yaw 仍由角速度积分；Pitch/Roll 全部来自加速度计的重力方向
             double yawRate = gyroY - _gyroBias[1];
+            */
             double roll;
             double pitch;
             UpdateTilt(out roll, out pitch);
 
+            // 磁力计经完整椭球校正后计算绝对航向，最终输出再按当前体轴取号。
+            double yaw;
+            bool yawValid = TryUpdateMagYaw(magX, magY, magZ, out yaw);
+
             lock (_sync)
             {
-                _euler[0] = (float)roll;
+                _euler[0] = (float)(-roll);
                 _euler[1] = (float)pitch;
-                _euler[2] += (float)(yawRate * dt);
+                // _euler[2] += (float)(yawRate * dt);
+                if (yawValid)
+                {
+                    _euler[2] = (float)yaw;
+                }
             }
         }
 
@@ -458,7 +611,7 @@ namespace PhoenixHeadTracker
                 return;
             }
 
-            roll = Math.Atan2(mx, uy) * RadToDeg;
+            roll = Math.Atan2(-mx, uy) * RadToDeg;
 
             double sinPitch = -uz / norm;
             if (sinPitch > 1.0)
@@ -470,6 +623,80 @@ namespace PhoenixHeadTracker
                 sinPitch = -1.0;
             }
             pitch = Math.Asin(sinPitch) * RadToDeg;
+        }
+
+        private bool TryUpdateMagYaw(double magX, double magY, double magZ, out double yaw)
+        {
+            yaw = 0.0;
+            double accNorm = Math.Sqrt(
+                _accelFiltered[0] * _accelFiltered[0] +
+                _accelFiltered[1] * _accelFiltered[1] +
+                _accelFiltered[2] * _accelFiltered[2]);
+            if (accNorm < 1e-6)
+            {
+                return false;
+            }
+
+            // IMU=(-磁Y, +磁X, -磁Z)，随后应用完整约束椭球校正。
+            double fieldX = -magY;
+            double fieldY = magX;
+            double fieldZ = -magZ;
+            double normalizedX = (fieldX - _magCenterImu[0]) / _magInputScale;
+            double normalizedY = (fieldY - _magCenterImu[1]) / _magInputScale;
+            double normalizedZ = (fieldZ - _magCenterImu[2]) / _magInputScale;
+            double correctedX =
+                _magCorrection[0][0] * normalizedX +
+                _magCorrection[0][1] * normalizedY +
+                _magCorrection[0][2] * normalizedZ;
+            double correctedY =
+                _magCorrection[1][0] * normalizedX +
+                _magCorrection[1][1] * normalizedY +
+                _magCorrection[1][2] * normalizedZ;
+            double correctedZ =
+                _magCorrection[2][0] * normalizedX +
+                _magCorrection[2][1] * normalizedY +
+                _magCorrection[2][2] * normalizedZ;
+
+            double gravityX = _accelFiltered[0] / accNorm;
+            double gravityY = _accelFiltered[1] / accNorm;
+            double gravityZ = _accelFiltered[2] / accNorm;
+            double uprightY = _tiltCos * gravityY + _tiltSin * gravityZ;
+            double uprightZ = -_tiltSin * gravityY + _tiltCos * gravityZ;
+            double roll = Math.Atan2(-gravityX, uprightY);
+            double sinPitch = -uprightZ;
+            if (sinPitch > 1.0)
+            {
+                sinPitch = 1.0;
+            }
+            else if (sinPitch < -1.0)
+            {
+                sinPitch = -1.0;
+            }
+            double pitch = Math.Asin(sinPitch);
+
+            // 与 Python 相同，先消除安装倾角，再依次补偿 Roll 和 Pitch。
+            double tiltedY = _tiltCos * correctedY + _tiltSin * correctedZ;
+            double tiltedZ = -_tiltSin * correctedY + _tiltCos * correctedZ;
+            double cosRoll = Math.Cos(roll);
+            double sinRoll = -Math.Sin(roll);
+            double leveledX = cosRoll * correctedX - sinRoll * tiltedY;
+            double leveledRollY = sinRoll * correctedX + cosRoll * tiltedY;
+            double cosPitch = Math.Cos(pitch);
+            double sinPitchValue = Math.Sin(pitch);
+            double leveledZ = sinPitchValue * leveledRollY + cosPitch * tiltedZ;
+
+            double planar = Math.Sqrt(leveledX * leveledX + leveledZ * leveledZ);
+            double fieldNorm = Math.Sqrt(
+                correctedX * correctedX + correctedY * correctedY + correctedZ * correctedZ);
+            if (planar < 0.2 * fieldNorm || planar < 1e-6)
+            {
+                return false;
+            }
+
+            double heading = Math.Atan2(leveledX, leveledZ) * RadToDeg;
+            // Python 内部 Yaw=-YAW_SIGN*delta，最终输出再取负。
+            yaw = Wrap180(_yawSign * (heading - _headingRef));
+            return true;
         }
 
         /// <summary>把角度归一化到 ±180 度。</summary>
@@ -513,7 +740,14 @@ namespace PhoenixHeadTracker
             {
                 return;
             }
-            _recalibrationRequested = true;
+            // _recalibrationRequested = true;
+            _recalibrationRequested = false;
+            _calibrating = false;
+            _accelReady = false;
+            lock (_sync)
+            {
+                Array.Clear(_euler, 0, _euler.Length);
+            }
         }
 
         /// <summary>开始一次校准，清空累计值与姿态。</summary>

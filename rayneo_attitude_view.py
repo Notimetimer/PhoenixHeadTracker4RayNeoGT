@@ -218,10 +218,11 @@ class AttitudeApp:
                 sum(self.matrix[row][column] * normalized[column] for column in range(3))
                 for row in range(3)
             )
-            yaw = calib.yaw_from_imu(sample.acceleration, corrected,
-                                     self.gravity_ref, self.heading_ref)
+            internal_yaw = calib.yaw_from_imu(sample.acceleration, corrected,
+                                              self.gravity_ref, self.heading_ref)
+            yaw = None if internal_yaw is None else -internal_yaw
             self.pitch_panel.set_angle(math.degrees(pitch))
-            self.roll_panel.set_angle(math.degrees(roll))
+            self.roll_panel.set_angle(-math.degrees(roll))
             self.yaw_panel.set_angle(None if yaw is None else wrapped_degrees(yaw))
 
         self.poll_job = self.root.after(40, self.poll)
