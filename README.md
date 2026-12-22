@@ -1,105 +1,95 @@
 # PhoenixHeadTracker
-The Phoenix Head Tracker is a program that interfaces with Xreal Air glasses to capture and analyze sensor data using custom version of [AirAPI_Windows.dll](https://github.com/MSmithDev/AirAPI_Windows) to support roll data. By detecting changes in the user's head yaw and pitch and roll, this program can send this data to opentrack over UDP or you can even control the movement of the computer mouse on screen which can be used to play video games that use mouse look feature. You can also use this feature with Nreal Air 3D SBS mode
 
-## Support
-Hey, I created PhoenixHeadTracker for Xreal Air and would really appreciate your support. I work on this software on my own time for you guys. Thank You!
+本项目为Phoenix Head Tracker适配雷鸟RayNeo GT眼镜（原项目适配的为xreal的AR眼镜），雷鸟其余型号不清楚，本项目也不再对xreal提供适配，xreal项目看原项目，地址：
 
-[![Buy Me A Coffee](https://img.buymeacoffee.com/button-api/?text=Buy%20me%20a%20coffee&button_colour=BD5FFF&font_colour=ffffff&font_family=Cookie&outline_colour=000000&coffee_colour=FFDD00)](https://buymeacoffee.com/ivideogameboss)
+https://github.com/iVideoGameBoss/PhoenixHeadTracker
 
-https://user-images.githubusercontent.com/129109589/229800261-125fdc69-845c-4815-9231-f5b6f53a43fa.mp4
-
-I worked all day and night on this thing and it was worth it for you all. You will love your Xreal Air glasses with this new tool. It even works with 3D SBS mode. Play your games, Skyrim, DCS, Microsoft Flight Simulator, Cyberpunk 2077.
-
-https://user-images.githubusercontent.com/129109589/230780822-298d8527-4deb-4d49-a18e-28d2e3c5ec9b.mp4
-
-# How to use PhoenixHeadTracker
-To connect your Xreal Air glasses to your PC, there are two options available. Firstly, you can use the USB-Type C connector. Alternatively, a goFanco adapter can also be used, which can be obtained from the following Amazon link: [goFanco adapter](https://www.amazon.com/gp/product/B08Y5PBWLQ/ref=ppx_yo_dt_b_asin_title_o03_s00?ie=UTF8&psc=1)
-
-It is important to ensure that your glasses have a direct connection to the PC. Once connected, launch the PhoenixHeadTracker software and click on the 'Connect Xreal Air' option. Please allow a few seconds for the sensors to adjust.
+雷鸟的官方api地址：
 
 
-You now have two options for utilizing the head tracking data. Firstly, you can use opentrack, or alternatively, you can click on 'Start Mouse Track'. This will allow you to control the mouse on your screen, enabling you to look around in video games. Here is an example of playing Cyberpunk 2077 with mouse look feature and using a controller at same time. On PC you can play games using a controller, mouse, keyboard. PhoenixHeadTracker and Xreal Air are the perfect match.
-
-https://user-images.githubusercontent.com/129109589/231939591-a10d483a-73e6-49ed-bf91-9a9bea4aa893.mp4
-
-Should you choose to use opentrack, you can do so by clicking on the 'start opentrack UDP' option. Within opentrack, you will need to select UDP over network in order to receive the data.
-
-![Screenshot 2023-04-14 211257](https://user-images.githubusercontent.com/129109589/232178275-0cf625e5-ec33-4693-a267-54263bb61514.png)
-
-Opentrack settings for UDP
-
-![Screenshot 2023-04-08 210432](https://user-images.githubusercontent.com/129109589/230751023-7cad672a-8384-430a-80d7-90aa4ea986ce.png)
-
-You can also adjust how to use the Yaw and Pitch values. So if you want the in game camera to turn 90 degrees like in real life you can adjust it in mappings.
-
-![Screenshot 2023-04-12 073500](https://user-images.githubusercontent.com/129109589/231459880-3880c7c7-425a-4139-8880-e4882242ed39.png)
-
-Here you can see I wanted the in game camera to turn faster on Yaw so I don't have to turn 90 degrees is real life. It makes it eaiser on the neck when playing games. So now when I turn my head it will turn faster to left and right using the data from PhoenixHeadTracker.
-
-![yaw](https://user-images.githubusercontent.com/129109589/231812388-13638e1f-8a0d-4ab1-92d3-9df32284643e.png)
-
-I did the same think for Pitch so it just feels right.
-
-![pitch](https://user-images.githubusercontent.com/129109589/231812662-f7456c5b-ff64-4778-b579-c5f7ca037648.png)
+项目通过连接opentrack将眼镜虚拟为头瞄，地址：
+https://github.com/opentrack/opentrack/releases
 
 
-# Setup your Center Key in Opentrack
-
-Due to how gyro data works and drifts, it is a good idea to have a center camera key setup. Just click on bind and pick a key. In this example you can see I picked the '-' key on my numpad.
-
-![Screenshot 2023-04-13 103644](https://user-images.githubusercontent.com/129109589/231813488-767b9d61-0373-4315-b4c1-ae6a2a4d24f9.png)
+已知雷鸟GT拥有9轴姿态传感器（加速度计、陀螺仪和磁力计各3轴）
 
 
-# Fight Drift
-
-When you are looking around in a game the Yaw, Pitch and Roll values can drift overtime. You can fight this type of drift more by adding a negative or positive value. You want to try to keep the ‘Track’ value to where; when you can turn your head and bring it back, and it shows you the same view more or less or close enough. Don't drive yourself crazy over this cause you can always center the view in opentrack with the shortcut key I told you about above. Remember we are dealing with math and the physical world and earth's gravity. Below example shows I added a value of -3 to help fight drift on my Xreal Air glasses Yaw value when playing Elite Dangerous.
-
-![fightdrift](https://github.com/iVideoGameBoss/PhoenixHeadTracker/assets/129109589/dbd6ff27-c79a-43ec-984f-d59dbe586da4)
+实时姿态解算不使用陀螺仪：俯仰和滚转只使用加速度计，航向使用经过完整椭球校正的磁力计，并由加速度计提供重力倾斜补偿。陀螺仪仅在离线标定采集时用于判断转圈圈数和筛选样本，不参与实时姿态计算，因此不会产生陀螺仪积分漂移。
 
 
+## 使用说明（当前版本）
 
-# Microsoft Flight Simulator working with opentrack
+以下步骤适用于没有任何 CSV 样本和 JSON 配置文件的新用户。**不能只启动 EXE 而跳过标定，否则软件没有计算姿态所需的配置。**
 
-https://user-images.githubusercontent.com/129109589/230751056-9ac0df97-939f-4e08-b3d2-690d606b58e5.mp4
+### 1. 准备环境和设备
 
+1. 下载完整项目文件，而不只是 EXE，并进入项目根目录执行后续命令。
+2. 运行 C# 软件需要 Windows x64 和 .NET Framework 4.7.2。
+3. 离线标定需要 Python 3，并安装 NumPy：
 
-# Download Latest Release
+```powershell
+python -m pip install numpy
+```
 
-Phoenixheadtracker https://github.com/iVideoGameBoss/PhoenixHeadTracker/releases
+4. 通过 USB 连接 RayNeo GT，确认 `PhoenixHeadTracker\bin\x64\Release\hidapi.dll` 存在。
+5. 标定前关闭 PhoenixHeadTracker.exe 以及其他可能占用眼镜 HID 接口的程序。
+6. 尽量在实际使用位置标定，远离磁铁、音箱、手机和大块金属等磁干扰源。
 
-Opentrack https://github.com/opentrack/opentrack/releases
+### 2. 采集静止参考和三轮转圈样本
 
-# How to build using Visual Studio 22
-PhoenixHeadTracker is based on the AirAPI_Windows.dll :https://github.com/MSmithDev/AirAPI_Windows: You will find the custom version of AirAPI_Windows.dll that supports roll data and also hidapi.dll in the PhoenixHeadTracker/bin/x64/Release/ and or debug folder. These two files are required in order to connect to Xreal Air glasses. The version of AirAPI_Windows.dll included with PhoenixHeadTracker supports roll data. 
+在项目根目录运行：
 
+```powershell
+python rayneo_turn_calibrate.py
+```
 
-Once you clone the project, open in Visual Studio 22 by clicking on PhoenixHeadTracker.sln. Make sure you set to build on x64 and debug or release. Then simply click on start.
+按照命令行中的文字提示操作：
 
-![visualstudio22](https://user-images.githubusercontent.com/129109589/228050319-965458a1-af36-466a-8aa7-c45364bc91dd.png)
+1. **静止参考**：佩戴眼镜并平视前方，按回车后保持不动，稳定后自动完成。这一步同时确定重力参考和相对航向零点。
+2. **姿势 1（推荐平视）**：取下眼镜，按下 enter 并水平转两圈，直到提示完成。
+3. **姿势 2（推荐捏住右镜腿并且悬挂）**：再次按下 enter，开始第二轮水平转圈采样，直到提示完成。
+4. **姿势 3（推荐捏住两片镜片中间的“鼻梁”部分并悬挂）**：再次按下 enter，开始第三轮水平转圈采样，直到提示完成。
 
+根据提示判断每轮转圈是否完成，完成后下一轮转圈在按下 enter 后开始。
 
-Make sure that both AirAPI_Windows.dll and hidapi.dll are in the debug and release folder. I have included them with project.
+完成后会生成：
 
-![Screenshot 2023-03-27 145335](https://user-images.githubusercontent.com/129109589/228051761-b6afc531-5881-4ea3-b935-c2c07860951e.png)
+- 原始标定样本：`recordings\rayneo_turn_calibration_时间戳.csv`
+- 主配置文件：项目根目录的 `rayneo_mag_calibration.json`（与 Python 脚本和打包的 EXE 同级）
 
-# You Can Use Phoenix Head Tracker with Gyro Data from Other Devices 
+### 3. 拟合完整椭球并检查验证结果
 
-PhoenixHeadTracker can be made to work with other devices that can supply gyro data using a dll. You can also add code if you want to work with 6dof data. Its already setup to work with 3dof data in degrees. Create your own dll and import it like I did here with AirAPI_Windows.dll. Add two functions to get started. 
+继续在项目根目录运行：
 
-![Screenshot 2023-04-13 105555](https://user-images.githubusercontent.com/129109589/231817088-a0858efd-4658-409c-86d4-4a896ee8b6a9.png)
+```powershell
+python rayneo_constrained_fit.py
+```
 
-The GetEuler function returns an array for Yaw, Pitch and Roll. 
+该脚本会读取上一步主配置中记录的 CSV 路径，执行完整椭球拟合和留一轮交叉验证，并生成：
 
-![Screenshot 2023-04-13 104815](https://user-images.githubusercontent.com/129109589/231816062-8c449833-fc7f-4a5b-9395-3fad939c88ea.png)
+项目根目录的 `rayneo_constrained_calibration.json`（与主配置同级）
 
+同时会更新主配置中的参考信息。**必须确认命令行显示 `交叉验证: 通过` 后再继续。** 如果没有通过，请改善磁环境、让三轮头姿差异更明显并重新采集，不要直接使用未通过验证的配置。
 
+### 4. 启动软件并连接 opentrack
 
-# DCS (Digital Combat Simulator)
+标定生成的两个 JSON 位于项目根目录，而 C# 软件只读取自己所在目录的配置。因此启动前，请把 `rayneo_mag_calibration.json` 和 `rayneo_constrained_calibration.json` 复制到 `PhoenixHeadTracker\bin\x64\Release`，与 `PhoenixHeadTracker.exe` 放在一起。
 
+确认 `PhoenixHeadTracker\bin\x64\Release` 中至少保留以下文件：
 
-https://user-images.githubusercontent.com/129109589/230140740-2248b626-169c-4f85-bb17-baec839264f3.mp4
+- `PhoenixHeadTracker.exe`
+- `hidapi.dll`
+- `rayneo_mag_calibration.json`
+- `rayneo_constrained_calibration.json`
 
-# Star History
+启动 `PhoenixHeadTracker.exe`，佩戴眼镜并点击 **Connect**。当前版本直接加载已经生成的 JSON 配置，**不需要在 Connect 后平视等待约 2 秒自动校准**。
 
-[![Star History Chart](https://api.star-history.com/svg?repos=iVideoGameBoss/PhoenixHeadTracker&type=Date)](https://star-history.com/#iVideoGameBoss/PhoenixHeadTracker&Date)
+实时运行只读取 JSON 和当前传感器数据，不读取标定 CSV；配置生成后，运行 EXE 本身不需要 Python。
 
+opentrack 下载地址：https://github.com/opentrack/opentrack/releases
+
+在软件中启动 opentrack UDP，并在 opentrack 中选择 UDP over network 输入。软件默认地址为 `127.0.0.1`、端口为 `4242`。需要回中时，使用 opentrack 的 Center 快捷键；其他界面操作可参考上游项目：https://github.com/iVideoGameBoss/PhoenixHeadTracker
+
+### 5. 何时需要重新标定
+
+更换眼镜、明显改变佩戴或安装方式、使用地点的磁环境发生较大变化，或者航向误差明显增大时，请按顺序重新运行上述两个标定命令。建议使用自己的眼镜和环境生成配置，不要直接套用他人的标定 JSON。
