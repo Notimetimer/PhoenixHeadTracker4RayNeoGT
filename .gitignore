@@ -14,3 +14,4 @@ __pycache__/
 /PhoenixHeadTracker/bin/x64/Debug/
 /recordings
 PhoenixHeadTracker/bin/x64/Release/rayneo_constrained_fit.exe
+.vscode/settings.json

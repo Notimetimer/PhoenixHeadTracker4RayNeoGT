@@ -135,4 +135,56 @@ JSON 契约：C# 只读取主配置的 `constrained_fit_file`、`yaw_sign`，以
   `DebugType=None` 用于避免 EXE 内嵌含用户名的 PDB 路径，不要去掉。
   `Release` 目录中 Python 打包产物与 JSON 不受 `Rebuild` 影响。
 - Python 入口可用 PyInstaller 打包，产物放在项目根，运行时以 EXE 所在目录为根。
+
+#### PyInstaller 打包 tkinter 程序：必须先移除 PATH 中的 Graphviz
+
+任何含 tkinter 的入口（`rayneo_attitude_view.py`、`雷鸟GT软件控制.py`）在打包前都要检查 PATH，
+若存在 `C:\Program Files\Graphviz\bin` 必须先移除，否则打出来的 EXE 无法启动。
+
+**症状**：双击后无窗口，控制台版报
+
+```text
+_tkinter.TclError: Can't find a usable init.tcl ...
+This probably means that Tcl wasn't installed properly.
+```
+
+**根因**：PyInstaller 解析 `_tkinter.pyd` 的依赖时沿 PATH 搜索，会命中 Graphviz 自带的
+**Tcl 8.6.10**，而 Python 环境自带的是 **8.6.15**。结果 EXE 里同时存在
+
+| 内容 | 来源 | 版本 |
+|---|---|---|
+| `tcl86t.dll` | Graphviz（错误） | 8.6.10 |
+| `tk86t.dll` | Anaconda | 8.6.15 |
+| `tcl8.6/init.tcl` | Anaconda | 8.6.15 |
+
+运行时 `init.tcl` 执行 `package require -exact Tcl 8.6.15`，与进程内实际加载的 8.6.10 冲突，
+于是报"找不到可用的 init.tcl"。注意 Tcl 数据文件本身是完整的，**不要被报错里的缺失路径列表误导**。
+
+**正确做法**：打包前在会话内剔除该路径，再执行打包。
+
+```bash
+export PATH=$(echo "$PATH" | tr ':' '\n' | grep -vi graphviz | paste -sd: -)
+python -m PyInstaller --noconfirm --clean --onefile --noconsole \
+  --distpath . \
+  --workpath "C:/Users/LYH/AppData/Local/Temp/pht_build" \
+  --specpath "C:/Users/LYH/AppData/Local/Temp" \
+  --exclude-module numpy --exclude-module scipy \
+  --exclude-module pandas --exclude-module matplotlib \
+  --name "雷鸟GT软件控制" "雷鸟GT软件控制.py"
+```
+
+打包后确认 DLL 来源，输出应为 `D:\anaconda\Library\bin\tcl86t.dll`：
+
+```bash
+grep -oE "'[^']*tcl86t\.dll'" \
+  "C:/Users/LYH/AppData/Local/Temp/pht_build/<名称>/Analysis-00.toc" | sort -u
+```
+
+**验证时不要用 `Start-Process` 的返回对象判断是否成功**。onefile 模式下 PyInstaller 有父子两个进程，
+`Start-Process` 拿到的是没有窗口的父进程，`HasExited == False` 只能说明进程还在，不能说明界面起来了
+（此坑已导致过一次误判）。应按进程名枚举并读取 `MainWindowTitle`，标题非空才算真正启动成功。
+
+**不需要**为此加运行时钩子（`--runtime-hook` 里预加载 DLL）。实测预加载不改变 `init.tcl`
+`package require` 的校验结果，只是掩盖问题；修正打包来源才是正解。
+
 - 构建或发布前，检查待提交文件中不含盘符路径与用户名。
