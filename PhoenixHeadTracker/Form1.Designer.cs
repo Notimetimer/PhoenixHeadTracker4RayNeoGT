@@ -1,4 +1,4 @@
-﻿﻿namespace PhoenixHeadTracker
+﻿﻿﻿﻿namespace PhoenixHeadTracker
 {
     partial class Form1
     {
@@ -95,6 +95,16 @@
             this.checkBoxYaw = new System.Windows.Forms.CheckBox();
             this.checkBoxPitch = new System.Windows.Forms.CheckBox();
             this.checkBoxRoll = new System.Windows.Forms.CheckBox();
+            this.groupBoxKp = new System.Windows.Forms.GroupBox();
+            this.labelAccKp = new System.Windows.Forms.Label();
+            this.trackBarAccKp = new System.Windows.Forms.TrackBar();
+            this.labelAccKpValue = new System.Windows.Forms.Label();
+            this.labelYawKp = new System.Windows.Forms.Label();
+            this.trackBarYawKp = new System.Windows.Forms.TrackBar();
+            this.labelYawKpValue = new System.Windows.Forms.Label();
+            ((System.ComponentModel.ISupportInitialize)(this.trackBarAccKp)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.trackBarYawKp)).BeginInit();
+            this.groupBoxKp.SuspendLayout();
             this.groupBoxOpentrack = new System.Windows.Forms.GroupBox();
             this.label16 = new System.Windows.Forms.Label();
             this.checkBoxInvertRoll = new System.Windows.Forms.CheckBox();
@@ -830,12 +840,87 @@
             // checkBoxRoll
             // 
             this.checkBoxRoll.AutoSize = true;
+            this.checkBoxRoll.Checked = true;
+            this.checkBoxRoll.CheckState = System.Windows.Forms.CheckState.Checked;
             this.checkBoxRoll.Location = new System.Drawing.Point(12, 211);
             this.checkBoxRoll.Name = "checkBoxRoll";
             this.checkBoxRoll.Size = new System.Drawing.Size(98, 17);
             this.checkBoxRoll.TabIndex = 49;
             this.checkBoxRoll.Text = "Send Roll Data";
             this.checkBoxRoll.UseVisualStyleBackColor = true;
+            // 
+            // groupBoxKp
+            // 
+            this.groupBoxKp.Controls.Add(this.labelAccKp);
+            this.groupBoxKp.Controls.Add(this.trackBarAccKp);
+            this.groupBoxKp.Controls.Add(this.labelAccKpValue);
+            this.groupBoxKp.Controls.Add(this.labelYawKp);
+            this.groupBoxKp.Controls.Add(this.trackBarYawKp);
+            this.groupBoxKp.Controls.Add(this.labelYawKpValue);
+            this.groupBoxKp.Location = new System.Drawing.Point(5, 600);
+            this.groupBoxKp.Name = "groupBoxKp";
+            this.groupBoxKp.Size = new System.Drawing.Size(848, 88);
+            this.groupBoxKp.TabIndex = 51;
+            this.groupBoxKp.TabStop = false;
+            this.groupBoxKp.Text = "姿态校正强度（1/时间常数）";
+            // 
+            // labelAccKp
+            // 
+            this.labelAccKp.AutoSize = true;
+            this.labelAccKp.Location = new System.Drawing.Point(14, 26);
+            this.labelAccKp.Name = "labelAccKp";
+            this.labelAccKp.Size = new System.Drawing.Size(89, 12);
+            this.labelAccKp.TabIndex = 0;
+            this.labelAccKp.Text = "俯仰滚转校正";
+            // 
+            // trackBarAccKp
+            // 
+            this.trackBarAccKp.Location = new System.Drawing.Point(110, 16);
+            this.trackBarAccKp.Maximum = 300;
+            this.trackBarAccKp.Minimum = 20;
+            this.trackBarAccKp.Name = "trackBarAccKp";
+            this.trackBarAccKp.Size = new System.Drawing.Size(220, 45);
+            this.trackBarAccKp.TabIndex = 1;
+            this.trackBarAccKp.TickFrequency = 20;
+            this.trackBarAccKp.Value = 95;
+            // 
+            // labelAccKpValue
+            // 
+            this.labelAccKpValue.AutoSize = true;
+            this.labelAccKpValue.Location = new System.Drawing.Point(338, 26);
+            this.labelAccKpValue.Name = "labelAccKpValue";
+            this.labelAccKpValue.Size = new System.Drawing.Size(35, 12);
+            this.labelAccKpValue.TabIndex = 2;
+            this.labelAccKpValue.Text = "0.95";
+            // 
+            // labelYawKp
+            // 
+            this.labelYawKp.AutoSize = true;
+            this.labelYawKp.Location = new System.Drawing.Point(430, 26);
+            this.labelYawKp.Name = "labelYawKp";
+            this.labelYawKp.Size = new System.Drawing.Size(65, 12);
+            this.labelYawKp.TabIndex = 3;
+            this.labelYawKp.Text = "磁力校正";
+            // 
+            // trackBarYawKp
+            // 
+            this.trackBarYawKp.Location = new System.Drawing.Point(505, 16);
+            this.trackBarYawKp.Maximum = 200;
+            this.trackBarYawKp.Minimum = 5;
+            this.trackBarYawKp.Name = "trackBarYawKp";
+            this.trackBarYawKp.Size = new System.Drawing.Size(220, 45);
+            this.trackBarYawKp.TabIndex = 4;
+            this.trackBarYawKp.TickFrequency = 20;
+            this.trackBarYawKp.Value = 120;
+            // 
+            // labelYawKpValue
+            // 
+            this.labelYawKpValue.AutoSize = true;
+            this.labelYawKpValue.Location = new System.Drawing.Point(733, 26);
+            this.labelYawKpValue.Name = "labelYawKpValue";
+            this.labelYawKpValue.Size = new System.Drawing.Size(35, 12);
+            this.labelYawKpValue.TabIndex = 5;
+            this.labelYawKpValue.Text = "1.20";
             // 
             // groupBoxOpentrack
             // 
@@ -979,7 +1064,8 @@
             // 
             // Form1
             // 
-            this.ClientSize = new System.Drawing.Size(862, 609);
+            this.ClientSize = new System.Drawing.Size(862, 700);
+            this.Controls.Add(this.groupBoxKp);
             this.Controls.Add(this.groupBox4);
             this.Controls.Add(this.buttonReset);
             this.Controls.Add(this.groupBoxMouseTrack);
@@ -1022,6 +1108,10 @@
             this.groupBoxMouseTrack.PerformLayout();
             this.groupBox4.ResumeLayout(false);
             this.groupBox4.PerformLayout();
+            ((System.ComponentModel.ISupportInitialize)(this.trackBarAccKp)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.trackBarYawKp)).EndInit();
+            this.groupBoxKp.ResumeLayout(false);
+            this.groupBoxKp.PerformLayout();
             this.ResumeLayout(false);
             this.PerformLayout();
 
@@ -1088,6 +1178,13 @@
         private System.Windows.Forms.CheckBox checkBoxYaw;
         private System.Windows.Forms.CheckBox checkBoxPitch;
         private System.Windows.Forms.CheckBox checkBoxRoll;
+        private System.Windows.Forms.GroupBox groupBoxKp;
+        private System.Windows.Forms.Label labelAccKp;
+        private System.Windows.Forms.TrackBar trackBarAccKp;
+        private System.Windows.Forms.Label labelAccKpValue;
+        private System.Windows.Forms.Label labelYawKp;
+        private System.Windows.Forms.TrackBar trackBarYawKp;
+        private System.Windows.Forms.Label labelYawKpValue;
         private System.Windows.Forms.GroupBox groupBoxOpentrack;
         private System.Windows.Forms.Label label14;
         private System.Windows.Forms.TextBox textBoxPort;

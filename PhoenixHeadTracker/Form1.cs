@@ -1,4 +1,4 @@
-﻿﻿﻿using System;
+﻿﻿﻿﻿﻿using System;
 using System.Diagnostics;
 using System.Drawing;
 using System.Runtime.InteropServices;
@@ -168,6 +168,14 @@ namespace PhoenixHeadTracker
         private int updateCount = 0; // Add this line to define updateCount
         private void Form1_Load(object sender, EventArgs e)
         {
+            // 姿态校正强度：滑块值除以 100 得到 1/s 增益，运行中调整立即生效
+            rayneoSensor.KpAcc = trackBarAccKp.Value / 100.0;
+            rayneoSensor.KpYaw = trackBarYawKp.Value / 100.0;
+            labelAccKpValue.Text = rayneoSensor.KpAcc.ToString("0.00");
+            labelYawKpValue.Text = rayneoSensor.KpYaw.ToString("0.00");
+            trackBarAccKp.ValueChanged += trackBarAccKp_ValueChanged;
+            trackBarYawKp.ValueChanged += trackBarYawKp_ValueChanged;
+
             // Get the screen dimensions
             screenWidth = Screen.PrimaryScreen.Bounds.Width; // Gets the width of the primary screen
 
@@ -187,6 +195,18 @@ namespace PhoenixHeadTracker
             input.inputUnion.mouseInput.time = 0; // Use the current system time
             input.inputUnion.mouseInput.dwExtraInfo = GetMessageExtraInfo(); // Set the extra information to 0
 
+        }
+
+        private void trackBarAccKp_ValueChanged(object sender, EventArgs e)
+        {
+            rayneoSensor.KpAcc = trackBarAccKp.Value / 100.0;
+            labelAccKpValue.Text = rayneoSensor.KpAcc.ToString("0.00");
+        }
+
+        private void trackBarYawKp_ValueChanged(object sender, EventArgs e)
+        {
+            rayneoSensor.KpYaw = trackBarYawKp.Value / 100.0;
+            labelYawKpValue.Text = rayneoSensor.KpYaw.ToString("0.00");
         }
 
         private void timer1_Tick(object sender, EventArgs e)

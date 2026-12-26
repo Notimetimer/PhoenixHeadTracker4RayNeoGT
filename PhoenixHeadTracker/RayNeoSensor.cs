@@ -29,20 +29,10 @@ namespace PhoenixHeadTracker
 
         // 设备时间戳单位为 100 微秒，换算成秒的系数
         private const double TickToSeconds = 0.0001;
-        // 启动校准采集的样本数，约 0.85 秒
-        private const int CalibrationSampleCount = 400;
-        // 零偏跟踪的时间常数，单位秒
-        private const double BiasTimeConstantSeconds = 10.0;
-        // 零偏更新的静止判定阈值，单位 °/s
-        private const double BiasUpdateThresholdDps = 0.5;
-        // 校准期间允许的角速度标准差上限，超过说明设备在动，需要重新采集
-        private const double CalibrationMaxStdDps = 1.5;
-        // 加速度低通系数，抑制重力计算的抖动
-        private const double AccelLowPassAlpha = 0.08;
-        // 弧度转角度系数
-        private const double RadToDeg = 57.29577951308232;
-        // 角度转弧度系数
-        private const double DegToRad = 0.017453292519943295;
+        // 启动后保持静止采集参考姿态的时长，单位秒
+        private const double CalibrationSeconds = 2.0;
+        // 校准所需的最小样本数，采样率异常时避免过早结束
+        private const int CalibrationMinSamples = 60;
 
         [StructLayout(LayoutKind.Sequential)]
         private struct HidDeviceInfo
@@ -123,30 +113,27 @@ namespace PhoenixHeadTracker
         private readonly object _sync = new object();
         private readonly List<byte> _buffer = new List<byte>(256);
         private readonly float[] _euler = new float[3];
+        private readonly RayNeoAhrs _ahrs = new RayNeoAhrs();
+        private readonly double[] _calibGyro = new double[3];
         private readonly double[] _gyroBias = new double[3];
-        private readonly double[] _biasAccumulator = new double[3];
-        private readonly double[] _biasSquareAccumulator = new double[3];
-        private readonly double[] _accAccumulator = new double[3];
-        private readonly double[] _accelFiltered = new double[3];
+        private readonly double[] _calibAcc = new double[3];
+        private readonly double[] _calibMag = new double[3];
+        private readonly double[] _magBuffer = new double[3];
+        private readonly double[] _accBuffer = new double[3];
+        private readonly double[] _gyroBuffer = new double[3];
         private double[] _magCenterImu = new double[3];
         private double[][] _magCorrection;
         private double _magInputScale = 50.0;
-        private double _headingRef;
         private double _yawSign = 1.0;
 
         private IntPtr _device = IntPtr.Zero;
         private Thread _readThread;
         private volatile bool _running;
-        private bool _biasReady;
         private volatile bool _calibrating;
-        private volatile bool _recalibrationRequested;
-        private int _biasSampleCount;
+        private int _calibCount;
+        private double _calibSeconds;
         private uint _lastTick;
         private bool _hasLastTick;
-        private bool _accelReady;
-        // 校准时刻的倾斜校正量，把重力先转正到以 +Y 为竖直的坐标系
-        private double _tiltCos = 1.0;
-        private double _tiltSin = 0.0;
 
         /// <summary>最近一次失败原因，供界面或日志显示。</summary>
         public string LastError { get; private set; }
@@ -161,6 +148,20 @@ namespace PhoenixHeadTracker
         public bool IsCalibrating
         {
             get { return _calibrating; }
+        }
+
+        /// <summary>加速度计校正增益，单位 1/s，界面滑块可实时修改。</summary>
+        public double KpAcc
+        {
+            get { return _ahrs.KpAcc; }
+            set { _ahrs.KpAcc = value; }
+        }
+
+        /// <summary>磁力计航向校正增益，单位 1/s，界面滑块可实时修改。</summary>
+        public double KpYaw
+        {
+            get { return _ahrs.KpYaw; }
+            set { _ahrs.KpYaw = value; }
         }
 
         /// <summary>
@@ -182,13 +183,12 @@ namespace PhoenixHeadTracker
 
             _buffer.Clear();
             _hasLastTick = false;
-            _biasReady = false;
-            _biasSampleCount = 0;
-            _recalibrationRequested = false;
-            _calibrating = false;
-            _accelReady = false;
-            Array.Clear(_gyroBias, 0, _gyroBias.Length);
-            Array.Clear(_biasAccumulator, 0, _biasAccumulator.Length);
+            _calibCount = 0;
+            _calibSeconds = 0.0;
+            _calibrating = true;
+            Array.Clear(_calibGyro, 0, _calibGyro.Length);
+            Array.Clear(_calibAcc, 0, _calibAcc.Length);
+            Array.Clear(_calibMag, 0, _calibMag.Length);
             Array.Clear(_euler, 0, _euler.Length);
 
             if (Hid.hid_init() != 0)
@@ -404,16 +404,11 @@ namespace PhoenixHeadTracker
                 _magCenterImu = data.CenterImu;
                 _magCorrection = data.Matrix;
                 _magInputScale = data.InputScale;
-                _headingRef = data.Reference.HeadingDeg;
                 _yawSign = primary.YawSign ?? 1.0;
                 if (!IsFinite(_yawSign))
                 {
                     throw new InvalidDataException("Yaw 符号配置无效");
                 }
-
-                double tiltAngle = Math.Atan2(data.Reference.Gravity[2], data.Reference.Gravity[1]);
-                _tiltCos = Math.Cos(tiltAngle);
-                _tiltSin = Math.Sin(tiltAngle);
                 return true;
             }
             catch (Exception exc)
@@ -491,152 +486,94 @@ namespace PhoenixHeadTracker
 
         /// <summary>
         /// 解析一帧传感器数据：偏移 4/8/12 为加速度，16/20/24 为陀螺仪，
-        /// 40 为设备时间戳。陀螺仪扣除零偏后按 dt 积分成角度。
+        /// 32/36/52 为磁力计，40 为设备时间戳。
+        /// 启动后先累计静止样本建立参考姿态，之后用陀螺积分加互补校正输出角度。
         /// </summary>
         private void ProcessSensorPacket(byte[] packet)
         {
             double accX = BitConverter.ToSingle(packet, 4);
             double accY = BitConverter.ToSingle(packet, 8);
             double accZ = BitConverter.ToSingle(packet, 12);
-            // double gyroX = BitConverter.ToSingle(packet, 16);
-            // double gyroY = BitConverter.ToSingle(packet, 20);
-            // double gyroZ = BitConverter.ToSingle(packet, 24);
-            // uint tick = BitConverter.ToUInt32(packet, 40);
+            double gyroX = BitConverter.ToSingle(packet, 16);
+            double gyroY = BitConverter.ToSingle(packet, 20);
+            double gyroZ = BitConverter.ToSingle(packet, 24);
+            uint tick = BitConverter.ToUInt32(packet, 40);
             double magX = BitConverter.ToSingle(packet, 32);
             double magY = BitConverter.ToSingle(packet, 36);
             double magZ = BitConverter.ToSingle(packet, 52);
 
             if (!IsFinite(accX) || !IsFinite(accY) || !IsFinite(accZ) ||
+                !IsFinite(gyroX) || !IsFinite(gyroY) || !IsFinite(gyroZ) ||
                 !IsFinite(magX) || !IsFinite(magY) || !IsFinite(magZ))
             {
                 return;
             }
 
-            /*
-            // 收到重校准请求时，先清零姿态再重新采集静止样本
-            if (_recalibrationRequested)
+            // 设备时间戳换算成秒；首帧只记录时间，避免产生巨大步长
+            double dt = 0.0;
+            if (_hasLastTick)
             {
-                _recalibrationRequested = false;
-                BeginCalibration();
+                uint elapsed = unchecked(tick - _lastTick);
+                dt = elapsed * TickToSeconds;
+                if (dt <= 0.0 || dt > 0.25)
+                {
+                    dt = 0.0;
+                }
             }
+            _lastTick = tick;
+            _hasLastTick = true;
 
-            // 校准期间只累计零偏与重力方向，不输出角度
+            double[] mag = CorrectedMag(magX, magY, magZ);
+
+            // 校准阶段：累计零偏、重力参考和磁参考，期间不输出角度
             if (_calibrating)
             {
-                _biasAccumulator[0] += gyroX;
-                _biasAccumulator[1] += gyroY;
-                _biasAccumulator[2] += gyroZ;
-                _biasSquareAccumulator[0] += gyroX * gyroX;
-                _biasSquareAccumulator[1] += gyroY * gyroY;
-                _biasSquareAccumulator[2] += gyroZ * gyroZ;
-                _accAccumulator[0] += accX;
-                _accAccumulator[1] += accY;
-                _accAccumulator[2] += accZ;
-                _biasSampleCount++;
-                if (_biasSampleCount >= CalibrationSampleCount)
+                _calibGyro[0] += gyroX;
+                _calibGyro[1] += gyroY;
+                _calibGyro[2] += gyroZ;
+                _calibAcc[0] += accX;
+                _calibAcc[1] += accY;
+                _calibAcc[2] += accZ;
+                _calibMag[0] += mag[0];
+                _calibMag[1] += mag[1];
+                _calibMag[2] += mag[2];
+                _calibSeconds += dt;
+                _calibCount++;
+                if (_calibSeconds >= CalibrationSeconds && _calibCount >= CalibrationMinSamples)
                 {
-                    FinishCalibration();
+                    BuildAhrs();
                 }
                 return;
             }
-            */
 
-            /*
-            // 首帧只记录时间戳，避免产生一个巨大的 dt
-            if (!_hasLastTick)
-            {
-                _lastTick = tick;
-                _hasLastTick = true;
-                return;
-            }
+            _accBuffer[0] = accX;
+            _accBuffer[1] = accY;
+            _accBuffer[2] = accZ;
+            _gyroBuffer[0] = gyroX - _gyroBias[0];
+            _gyroBuffer[1] = gyroY - _gyroBias[1];
+            _gyroBuffer[2] = gyroZ - _gyroBias[2];
 
-            uint delta = unchecked(tick - _lastTick);
-            _lastTick = tick;
-            double dt = delta * TickToSeconds;
-            // 过滤异常间隔：乱序、重复或明显过期的帧不参与积分
-            if (delta == 0 || dt <= 0 || dt > 0.2)
-            {
-                return;
-            }
+            _ahrs.Update(_accBuffer, _gyroBuffer, mag, dt);
 
-            UpdateBias(gyroX, gyroY, gyroZ, dt);
-            */
-            UpdateAccelFilter(accX, accY, accZ);
-
-            /*
-            // Yaw 仍由角速度积分；Pitch/Roll 全部来自加速度计的重力方向
-            double yawRate = gyroY - _gyroBias[1];
-            */
             double roll;
             double pitch;
-            UpdateTilt(out roll, out pitch);
-
-            // 磁力计经完整椭球校正后计算绝对航向，最终输出再按当前体轴取号。
             double yaw;
-            bool yawValid = TryUpdateMagYaw(magX, magY, magZ, out yaw);
+            _ahrs.GetAngles(out roll, out pitch, out yaw);
 
             lock (_sync)
             {
                 _euler[0] = (float)(-roll);
                 _euler[1] = (float)pitch;
-                // _euler[2] += (float)(yawRate * dt);
-                if (yawValid)
-                {
-                    _euler[2] = (float)yaw;
-                }
+                _euler[2] = (float)(-yaw);
             }
         }
 
         /// <summary>
-        /// 用重力方向求 Pitch/Roll。
-        /// 先把重力绕 X 轴转正，使校准时刻的重力落在 +Y，
-        /// 于是 Roll 为 X/Y 平面极角（值域 ±180，翻转点正好在 Pitch ±90），
-        /// Pitch 由 Z 分量取反正弦（±90 内单调，越过 ±90 后折回）。
+        /// 把原始磁字段转成 IMU 坐标并应用完整约束椭球校正，
+        /// 返回的向量直接供姿态解算使用。
         /// </summary>
-        private void UpdateTilt(out double roll, out double pitch)
+        private double[] CorrectedMag(double magX, double magY, double magZ)
         {
-            double mx = _accelFiltered[0];
-            double my = _accelFiltered[1];
-            double mz = _accelFiltered[2];
-
-            // Rx(-tilt) 作用后的 Y、Z 分量，X 分量在绕 X 旋转时不变
-            double uy = _tiltCos * my + _tiltSin * mz;
-            double uz = -_tiltSin * my + _tiltCos * mz;
-
-            double norm = Math.Sqrt(mx * mx + my * my + mz * mz);
-            if (norm < 1e-6)
-            {
-                roll = 0.0;
-                pitch = 0.0;
-                return;
-            }
-
-            roll = Math.Atan2(-mx, uy) * RadToDeg;
-
-            double sinPitch = -uz / norm;
-            if (sinPitch > 1.0)
-            {
-                sinPitch = 1.0;
-            }
-            else if (sinPitch < -1.0)
-            {
-                sinPitch = -1.0;
-            }
-            pitch = Math.Asin(sinPitch) * RadToDeg;
-        }
-
-        private bool TryUpdateMagYaw(double magX, double magY, double magZ, out double yaw)
-        {
-            yaw = 0.0;
-            double accNorm = Math.Sqrt(
-                _accelFiltered[0] * _accelFiltered[0] +
-                _accelFiltered[1] * _accelFiltered[1] +
-                _accelFiltered[2] * _accelFiltered[2]);
-            if (accNorm < 1e-6)
-            {
-                return false;
-            }
-
             // IMU=(-磁Y, +磁X, -磁Z)，随后应用完整约束椭球校正。
             double fieldX = -magY;
             double fieldY = magX;
@@ -644,95 +581,59 @@ namespace PhoenixHeadTracker
             double normalizedX = (fieldX - _magCenterImu[0]) / _magInputScale;
             double normalizedY = (fieldY - _magCenterImu[1]) / _magInputScale;
             double normalizedZ = (fieldZ - _magCenterImu[2]) / _magInputScale;
-            double correctedX =
+            _magBuffer[0] =
                 _magCorrection[0][0] * normalizedX +
                 _magCorrection[0][1] * normalizedY +
                 _magCorrection[0][2] * normalizedZ;
-            double correctedY =
+            _magBuffer[1] =
                 _magCorrection[1][0] * normalizedX +
                 _magCorrection[1][1] * normalizedY +
                 _magCorrection[1][2] * normalizedZ;
-            double correctedZ =
+            _magBuffer[2] =
                 _magCorrection[2][0] * normalizedX +
                 _magCorrection[2][1] * normalizedY +
                 _magCorrection[2][2] * normalizedZ;
-
-            double gravityX = _accelFiltered[0] / accNorm;
-            double gravityY = _accelFiltered[1] / accNorm;
-            double gravityZ = _accelFiltered[2] / accNorm;
-            double uprightY = _tiltCos * gravityY + _tiltSin * gravityZ;
-            double uprightZ = -_tiltSin * gravityY + _tiltCos * gravityZ;
-            double roll = Math.Atan2(-gravityX, uprightY);
-            double sinPitch = -uprightZ;
-            if (sinPitch > 1.0)
-            {
-                sinPitch = 1.0;
-            }
-            else if (sinPitch < -1.0)
-            {
-                sinPitch = -1.0;
-            }
-            double pitch = Math.Asin(sinPitch);
-
-            // 与 Python 相同，先消除安装倾角，再依次补偿 Roll 和 Pitch。
-            double tiltedY = _tiltCos * correctedY + _tiltSin * correctedZ;
-            double tiltedZ = -_tiltSin * correctedY + _tiltCos * correctedZ;
-            double cosRoll = Math.Cos(roll);
-            double sinRoll = -Math.Sin(roll);
-            double leveledX = cosRoll * correctedX - sinRoll * tiltedY;
-            double leveledRollY = sinRoll * correctedX + cosRoll * tiltedY;
-            double cosPitch = Math.Cos(pitch);
-            double sinPitchValue = Math.Sin(pitch);
-            double leveledZ = sinPitchValue * leveledRollY + cosPitch * tiltedZ;
-
-            double planar = Math.Sqrt(leveledX * leveledX + leveledZ * leveledZ);
-            double fieldNorm = Math.Sqrt(
-                correctedX * correctedX + correctedY * correctedY + correctedZ * correctedZ);
-            if (planar < 0.2 * fieldNorm || planar < 1e-6)
-            {
-                return false;
-            }
-
-            double heading = Math.Atan2(leveledX, leveledZ) * RadToDeg;
-            // Python 内部 Yaw=-YAW_SIGN*delta，最终输出再取负。
-            yaw = Wrap180(_yawSign * (heading - _headingRef));
-            return true;
-        }
-
-        /// <summary>把角度归一化到 ±180 度。</summary>
-        private static double Wrap180(double degrees)
-        {
-            double value = degrees % 360.0;
-            if (value > 180.0)
-            {
-                value -= 360.0;
-            }
-            else if (value < -180.0)
-            {
-                value += 360.0;
-            }
-            return value;
-        }
-
-        /// <summary>对加速度做一阶低通，减小重力计算的抖动。</summary>
-        private void UpdateAccelFilter(double accX, double accY, double accZ)
-        {
-            if (!_accelReady)
-            {
-                _accelFiltered[0] = accX;
-                _accelFiltered[1] = accY;
-                _accelFiltered[2] = accZ;
-                _accelReady = true;
-                return;
-            }
-            _accelFiltered[0] += (accX - _accelFiltered[0]) * AccelLowPassAlpha;
-            _accelFiltered[1] += (accY - _accelFiltered[1]) * AccelLowPassAlpha;
-            _accelFiltered[2] += (accZ - _accelFiltered[2]) * AccelLowPassAlpha;
+            return _magBuffer;
         }
 
         /// <summary>
-        /// 请求重新校准：清零当前角度并重新采集静止样本估计零偏。
-        /// 只影响零偏与角度零点，不改变上层方位计算方式。
+        /// 用校准样本求陀螺零偏、重力参考和航向零点，并建立初始姿态。
+        /// </summary>
+        private void BuildAhrs()
+        {
+            int count = _calibCount > 0 ? _calibCount : 1;
+            for (int axis = 0; axis < 3; axis++)
+            {
+                _gyroBias[axis] = _calibGyro[axis] / count;
+                _calibAcc[axis] /= count;
+                _calibMag[axis] /= count;
+            }
+
+            double norm = Math.Sqrt(
+                _calibAcc[0] * _calibAcc[0] +
+                _calibAcc[1] * _calibAcc[1] +
+                _calibAcc[2] * _calibAcc[2]);
+            double[] gravityRef = new double[3];
+            if (norm < 1e-6)
+            {
+                gravityRef[0] = 0.0;
+                gravityRef[1] = 1.0;
+                gravityRef[2] = 0.0;
+            }
+            else
+            {
+                gravityRef[0] = _calibAcc[0] / norm;
+                gravityRef[1] = _calibAcc[1] / norm;
+                gravityRef[2] = _calibAcc[2] / norm;
+            }
+
+            double heading = RayNeoAhrs.HeadingFromImu(_calibAcc, _calibMag, gravityRef);
+            _ahrs.Initialize(gravityRef, _calibMag, heading, _yawSign);
+            _calibrating = false;
+        }
+
+        /// <summary>
+        /// 重新校准：清零姿态并重新采集静止样本，用于复位后重新确定零点。
         /// </summary>
         public void Recalibrate()
         {
@@ -740,109 +641,17 @@ namespace PhoenixHeadTracker
             {
                 return;
             }
-            // _recalibrationRequested = true;
-            _recalibrationRequested = false;
-            _calibrating = false;
-            _accelReady = false;
-            lock (_sync)
-            {
-                Array.Clear(_euler, 0, _euler.Length);
-            }
-        }
-
-        /// <summary>开始一次校准，清空累计值与姿态。</summary>
-        private void BeginCalibration()
-        {
-            Array.Clear(_biasAccumulator, 0, _biasAccumulator.Length);
-            Array.Clear(_biasSquareAccumulator, 0, _biasSquareAccumulator.Length);
-            Array.Clear(_accAccumulator, 0, _accAccumulator.Length);
-            _accelReady = false;
-            _biasSampleCount = 0;
-            _biasReady = false;
+            _calibCount = 0;
+            _calibSeconds = 0.0;
+            Array.Clear(_calibGyro, 0, _calibGyro.Length);
+            Array.Clear(_calibAcc, 0, _calibAcc.Length);
+            Array.Clear(_calibMag, 0, _calibMag.Length);
             _hasLastTick = false;
             lock (_sync)
             {
                 Array.Clear(_euler, 0, _euler.Length);
             }
             _calibrating = true;
-        }
-
-        /// <summary>
-        /// 校准结束：若采集期间角速度波动过大，说明设备在动，
-        /// 丢弃本次数据重新采集；否则用均值写入零偏并恢复积分。
-        /// </summary>
-        private void FinishCalibration()
-        {
-            int count = _biasSampleCount > 0 ? _biasSampleCount : 1;
-            if (count >= 2)
-            {
-                for (int axis = 0; axis < 3; axis++)
-                {
-                    double mean = _biasAccumulator[axis] / count;
-                    double variance = _biasSquareAccumulator[axis] / count - mean * mean;
-                    if (variance > 0 && Math.Sqrt(variance) > CalibrationMaxStdDps)
-                    {
-                        // 检测到运动，保留校准状态并从头采集
-                        BeginCalibration();
-                        return;
-                    }
-                }
-            }
-
-            _gyroBias[0] = _biasAccumulator[0] / count;
-            _gyroBias[1] = _biasAccumulator[1] / count;
-            _gyroBias[2] = _biasAccumulator[2] / count;
-
-            // 记录校准时刻的重力方向作为倾角零点，抵消眼镜佩戴倾斜
-            double gx = _accAccumulator[0] / count;
-            double gy = _accAccumulator[1] / count;
-            double gz = _accAccumulator[2] / count;
-            if (Math.Sqrt(gx * gx + gy * gy + gz * gz) < 1e-6)
-            {
-                gx = 0.0;
-                gy = 1.0;
-                gz = 0.0;
-            }
-            _accelFiltered[0] = gx;
-            _accelFiltered[1] = gy;
-            _accelFiltered[2] = gz;
-            _accelReady = true;
-
-            // 记录校准时刻的倾斜量，用于把重力转正到 +Y 竖直坐标系
-            double tiltAngle = Math.Atan2(gz, gy);
-            _tiltCos = Math.Cos(tiltAngle);
-            _tiltSin = Math.Sin(tiltAngle);
-
-            _biasReady = true;
-            _hasLastTick = false;
-            _calibrating = false;
-        }
-
-        /// <summary>
-        /// 仅在接近静止时缓慢更新零偏，运动过程中不介入，避免吃掉真实角速度。
-        /// 更新步长按 dt 与时间常数换算，使收敛速度与采样率无关。
-        /// </summary>
-        private void UpdateBias(double gyroX, double gyroY, double gyroZ, double dt)
-        {
-            if (!_biasReady)
-            {
-                return;
-            }
-            if (Math.Abs(gyroX) > BiasUpdateThresholdDps ||
-                Math.Abs(gyroY) > BiasUpdateThresholdDps ||
-                Math.Abs(gyroZ) > BiasUpdateThresholdDps)
-            {
-                return;
-            }
-
-            double alpha = dt / BiasTimeConstantSeconds;
-            if (alpha > 1.0)
-            {
-                alpha = 1.0;
-            }
-            _gyroBias[0] += (gyroX - _gyroBias[0]) * alpha;
-            _gyroBias[1] += (gyroY - _gyroBias[1]) * alpha;
-            _gyroBias[2] += (gyroZ - _gyroBias[2]) * alpha;
         }
 
         private static bool IsFinite(double value)
