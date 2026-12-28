@@ -30,7 +30,7 @@ namespace PhoenixHeadTracker
         // 设备时间戳单位为 100 微秒，换算成秒的系数
         private const double TickToSeconds = 0.0001;
         // 启动后保持静止采集参考姿态的时长，单位秒
-        private const double CalibrationSeconds = 2.0;
+        private const double CalibrationSeconds = 1.5;
         // 校准所需的最小样本数，采样率异常时避免过早结束
         private const int CalibrationMinSamples = 60;
 
@@ -132,6 +132,8 @@ namespace PhoenixHeadTracker
         private volatile bool _calibrating;
         private int _calibCount;
         private double _calibSeconds;
+        // 校准进度百分比，读取线程写、界面线程读，故用 volatile int 传递
+        private volatile int _calibPercent;
         private uint _lastTick;
         private bool _hasLastTick;
 
@@ -148,6 +150,18 @@ namespace PhoenixHeadTracker
         public bool IsCalibrating
         {
             get { return _calibrating; }
+        }
+
+        /// <summary>校准进度百分比，范围 0～100，供界面显示。</summary>
+        public int CalibrationPercent
+        {
+            get { return _calibPercent; }
+        }
+
+        /// <summary>配置的校准时长，单位秒，供界面换算已用时间。</summary>
+        public double CalibrationDurationSeconds
+        {
+            get { return CalibrationSeconds; }
         }
 
         /// <summary>加速度计校正增益，单位 1/s，界面滑块可实时修改。</summary>
@@ -185,6 +199,7 @@ namespace PhoenixHeadTracker
             _hasLastTick = false;
             _calibCount = 0;
             _calibSeconds = 0.0;
+            _calibPercent = 0;
             _calibrating = true;
             Array.Clear(_calibGyro, 0, _calibGyro.Length);
             Array.Clear(_calibAcc, 0, _calibAcc.Length);
@@ -539,6 +554,9 @@ namespace PhoenixHeadTracker
                 _calibMag[2] += mag[2];
                 _calibSeconds += dt;
                 _calibCount++;
+                // 换算成百分比供界面显示，超过 100 时截断
+                int percent = (int)(_calibSeconds * 100.0 / CalibrationSeconds);
+                _calibPercent = percent > 100 ? 100 : percent;
                 if (_calibSeconds >= CalibrationSeconds && _calibCount >= CalibrationMinSamples)
                 {
                     BuildAhrs();
@@ -643,6 +661,7 @@ namespace PhoenixHeadTracker
             }
             _calibCount = 0;
             _calibSeconds = 0.0;
+            _calibPercent = 0;
             Array.Clear(_calibGyro, 0, _calibGyro.Length);
             Array.Clear(_calibAcc, 0, _calibAcc.Length);
             Array.Clear(_calibMag, 0, _calibMag.Length);

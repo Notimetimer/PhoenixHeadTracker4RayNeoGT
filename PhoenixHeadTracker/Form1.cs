@@ -211,6 +211,25 @@ namespace PhoenixHeadTracker
 
         private void timer1_Tick(object sender, EventArgs e)
         {
+            // 校准反馈：校准期间按钮显示百分比、状态标签显示已用时间，结束后恢复
+            if (rayneoSensor.IsRunning)
+            {
+                if (rayneoSensor.IsCalibrating)
+                {
+                    int percent = rayneoSensor.CalibrationPercent;
+                    double total = rayneoSensor.CalibrationDurationSeconds;
+                    buttonCalibrate.Enabled = false;
+                    buttonCalibrate.Text = string.Format("Calibrating {0}%", percent);
+                    label2.Text = string.Format("Calibrating {0:0.0}/{1:0.0} s", percent * total / 100.0, total);
+                }
+                else
+                {
+                    buttonCalibrate.Enabled = true;
+                    buttonCalibrate.Text = "Calibrate";
+                    label2.Text = "Connected";
+                }
+            }
+
             // 从 RayNeo 适配器读取积分后的欧拉角，顺序保持 arr[0]=Roll、arr[1]=Pitch、arr[2]=Yaw
             arr = rayneoSensor.GetEuler();
 
@@ -569,6 +588,12 @@ namespace PhoenixHeadTracker
             ResetValues();
         }
 
+        private void buttonCalibrate_Click(object sender, EventArgs e)
+        {
+            // 连接后按需重新采集静止样本，重新确定零点和初始姿态
+            rayneoSensor.Recalibrate();
+        }
+
         protected override void WndProc(ref Message m)
         {
 
@@ -615,6 +640,9 @@ namespace PhoenixHeadTracker
             {
                 // If the connection is successful, set the text of label2 to "Connected"
                 label2.Text = "Connected";
+
+                // 连接成功后允许手动触发重新校准
+                buttonCalibrate.Enabled = true;
 
                 // Set the window handle to the base handle
                 hWnd = base.Handle;

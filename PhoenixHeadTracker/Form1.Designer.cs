@@ -30,6 +30,7 @@
         {
             this.components = new System.ComponentModel.Container();
             this.button2 = new System.Windows.Forms.Button();
+            this.buttonCalibrate = new System.Windows.Forms.Button();
             this.label2 = new System.Windows.Forms.Label();
             this.timer1 = new System.Windows.Forms.Timer(this.components);
             this.textBoxMouseLocation = new System.Windows.Forms.TextBox();
@@ -145,6 +146,17 @@
             this.button2.UseVisualStyleBackColor = true;
             this.button2.Click += new System.EventHandler(this.button2_Click);
             // 
+            // buttonCalibrate
+            // 
+            this.buttonCalibrate.Enabled = false;
+            this.buttonCalibrate.Location = new System.Drawing.Point(136, 4);
+            this.buttonCalibrate.Name = "buttonCalibrate";
+            this.buttonCalibrate.Size = new System.Drawing.Size(120, 35);
+            this.buttonCalibrate.TabIndex = 53;
+            this.buttonCalibrate.Text = "Calibrate";
+            this.buttonCalibrate.UseVisualStyleBackColor = true;
+            this.buttonCalibrate.Click += new System.EventHandler(this.buttonCalibrate_Click);
+            // 
             // label2
             // 
             this.label2.AutoSize = true;
@@ -210,9 +222,9 @@
             this.label3.Name = "label3";
             this.label3.Size = new System.Drawing.Size(667, 40);
             this.label3.TabIndex = 14;
-            this.label3.Text = "Put on your glasses, Press Connect. Hold still about 1 second for auto cal" +
-    "ibration; staying still longer further reduces drift. Roll data is not used fo" +
-    "r mouse track and Opentrack UDP.";
+            this.label3.Text = "Put on your glasses, Press Connect. Hold still about 1.5 seconds for aut" +
+    "o calibration; staying still longer further reduces drift. Roll data is not use" +
+    "d for mouse track and Opentrack UDP.";
             // 
             // labelMatchYaw
             // 
@@ -1045,9 +1057,9 @@
             // groupBox4
             // 
             this.groupBox4.Controls.Add(this.label17);
-            this.groupBox4.Location = new System.Drawing.Point(146, 9);
+            this.groupBox4.Location = new System.Drawing.Point(266, 9);
             this.groupBox4.Name = "groupBox4";
-            this.groupBox4.Size = new System.Drawing.Size(534, 45);
+            this.groupBox4.Size = new System.Drawing.Size(414, 45);
             this.groupBox4.TabIndex = 52;
             this.groupBox4.TabStop = false;
             this.groupBox4.Text = "Opentrack Instructions for re-center";
@@ -1055,7 +1067,8 @@
             // label17
             // 
             this.label17.AutoSize = true;
-            this.label17.Location = new System.Drawing.Point(6, 20);
+            this.label17.Location = new System.Drawing.Point(6, 16);
+            this.label17.MaximumSize = new System.Drawing.Size(400, 0);
             this.label17.Name = "label17";
             this.label17.Size = new System.Drawing.Size(506, 13);
             this.label17.TabIndex = 31;
@@ -1084,6 +1097,7 @@
             this.Controls.Add(this.textBoxMouseLocation);
             this.Controls.Add(this.label2);
             this.Controls.Add(this.button2);
+            this.Controls.Add(this.buttonCalibrate);
             this.Name = "Form1";
             this.Text = "PhoenixHeadTracker 3.0.3.6";
             this.Load += new System.EventHandler(this.Form1_Load);
@@ -1122,6 +1136,7 @@
         private System.Windows.Forms.Button button1;
         private System.Windows.Forms.Label label1;
         private System.Windows.Forms.Button button2;
+        private System.Windows.Forms.Button buttonCalibrate;
         private System.Windows.Forms.Label label2;
         private System.Windows.Forms.Timer timer1;
         private System.Windows.Forms.TextBox textBoxMouseLocation;
