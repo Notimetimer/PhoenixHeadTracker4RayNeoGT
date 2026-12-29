@@ -103,8 +103,12 @@
             this.labelYawKp = new System.Windows.Forms.Label();
             this.trackBarYawKp = new System.Windows.Forms.TrackBar();
             this.labelYawKpValue = new System.Windows.Forms.Label();
+            this.labelSmooth = new System.Windows.Forms.Label();
+            this.trackBarSmooth = new System.Windows.Forms.TrackBar();
+            this.labelSmoothValue = new System.Windows.Forms.Label();
             ((System.ComponentModel.ISupportInitialize)(this.trackBarAccKp)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.trackBarYawKp)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.trackBarSmooth)).BeginInit();
             this.groupBoxKp.SuspendLayout();
             this.groupBoxOpentrack = new System.Windows.Forms.GroupBox();
             this.label16 = new System.Windows.Forms.Label();
@@ -869,9 +873,12 @@
             this.groupBoxKp.Controls.Add(this.labelYawKp);
             this.groupBoxKp.Controls.Add(this.trackBarYawKp);
             this.groupBoxKp.Controls.Add(this.labelYawKpValue);
+            this.groupBoxKp.Controls.Add(this.labelSmooth);
+            this.groupBoxKp.Controls.Add(this.trackBarSmooth);
+            this.groupBoxKp.Controls.Add(this.labelSmoothValue);
             this.groupBoxKp.Location = new System.Drawing.Point(5, 600);
             this.groupBoxKp.Name = "groupBoxKp";
-            this.groupBoxKp.Size = new System.Drawing.Size(848, 88);
+            this.groupBoxKp.Size = new System.Drawing.Size(848, 115);
             this.groupBoxKp.TabIndex = 51;
             this.groupBoxKp.TabStop = false;
             this.groupBoxKp.Text = "姿态校正强度（1/时间常数）";
@@ -933,6 +940,35 @@
             this.labelYawKpValue.Size = new System.Drawing.Size(35, 12);
             this.labelYawKpValue.TabIndex = 5;
             this.labelYawKpValue.Text = "1.20";
+            // 
+            // labelSmooth
+            // 
+            this.labelSmooth.AutoSize = true;
+            this.labelSmooth.Location = new System.Drawing.Point(14, 76);
+            this.labelSmooth.Name = "labelSmooth";
+            this.labelSmooth.Size = new System.Drawing.Size(89, 12);
+            this.labelSmooth.TabIndex = 6;
+            this.labelSmooth.Text = "抖动平滑 (ms)";
+            // 
+            // trackBarSmooth
+            // 
+            this.trackBarSmooth.Location = new System.Drawing.Point(110, 66);
+            this.trackBarSmooth.Maximum = 150;
+            this.trackBarSmooth.Name = "trackBarSmooth";
+            this.trackBarSmooth.Size = new System.Drawing.Size(220, 45);
+            this.trackBarSmooth.TabIndex = 7;
+            this.trackBarSmooth.TickFrequency = 10;
+            this.trackBarSmooth.Value = 50;
+            this.trackBarSmooth.ValueChanged += new System.EventHandler(this.trackBarSmooth_ValueChanged);
+            // 
+            // labelSmoothValue
+            // 
+            this.labelSmoothValue.AutoSize = true;
+            this.labelSmoothValue.Location = new System.Drawing.Point(338, 76);
+            this.labelSmoothValue.Name = "labelSmoothValue";
+            this.labelSmoothValue.Size = new System.Drawing.Size(35, 12);
+            this.labelSmoothValue.TabIndex = 8;
+            this.labelSmoothValue.Text = "50";
             // 
             // groupBoxOpentrack
             // 
@@ -1077,7 +1113,7 @@
             // 
             // Form1
             // 
-            this.ClientSize = new System.Drawing.Size(862, 700);
+            this.ClientSize = new System.Drawing.Size(862, 730);
             this.Controls.Add(this.groupBoxKp);
             this.Controls.Add(this.groupBox4);
             this.Controls.Add(this.buttonReset);
@@ -1124,6 +1160,7 @@
             this.groupBox4.PerformLayout();
             ((System.ComponentModel.ISupportInitialize)(this.trackBarAccKp)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.trackBarYawKp)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.trackBarSmooth)).EndInit();
             this.groupBoxKp.ResumeLayout(false);
             this.groupBoxKp.PerformLayout();
             this.ResumeLayout(false);
@@ -1200,6 +1237,9 @@
         private System.Windows.Forms.Label labelYawKp;
         private System.Windows.Forms.TrackBar trackBarYawKp;
         private System.Windows.Forms.Label labelYawKpValue;
+        private System.Windows.Forms.Label labelSmooth;
+        private System.Windows.Forms.TrackBar trackBarSmooth;
+        private System.Windows.Forms.Label labelSmoothValue;
         private System.Windows.Forms.GroupBox groupBoxOpentrack;
         private System.Windows.Forms.Label label14;
         private System.Windows.Forms.TextBox textBoxPort;

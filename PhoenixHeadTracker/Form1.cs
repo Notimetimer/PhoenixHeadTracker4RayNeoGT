@@ -157,6 +157,13 @@ namespace PhoenixHeadTracker
         KalmanFilter filterr; 
         double filteredValuer;
 
+        // 输出级一阶低通状态：按真实时间常数平滑角度，抑制传感器噪声和轻微手抖
+        private double smoothYaw = 0.0;
+        private double smoothPitch = 0.0;
+        private double smoothRoll = 0.0;
+        private readonly System.Diagnostics.Stopwatch smoothWatch = System.Diagnostics.Stopwatch.StartNew();
+        private long smoothLastTicks = 0;
+
         // Declare these variables at the class level
         private double driftXCompensation = 0;
         private double driftYCompensation = 0;
@@ -168,13 +175,28 @@ namespace PhoenixHeadTracker
         private int updateCount = 0; // Add this line to define updateCount
         private void Form1_Load(object sender, EventArgs e)
         {
-            // 姿态校正强度：滑块值除以 100 得到 1/s 增益，运行中调整立即生效
+            // 姿态校正强度：默认值来自 rayneo_ahrs_config.json，滑条只改运行时生效值，不回写文件
+            trackBarAccKp.Value = Math.Min(trackBarAccKp.Maximum,
+                Math.Max(trackBarAccKp.Minimum, (int)Math.Round(rayneoSensor.KpAcc * 100.0)));
+            trackBarYawKp.Value = Math.Min(trackBarYawKp.Maximum,
+                Math.Max(trackBarYawKp.Minimum, (int)Math.Round(rayneoSensor.KpYaw * 100.0)));
             rayneoSensor.KpAcc = trackBarAccKp.Value / 100.0;
             rayneoSensor.KpYaw = trackBarYawKp.Value / 100.0;
             labelAccKpValue.Text = rayneoSensor.KpAcc.ToString("0.00");
             labelYawKpValue.Text = rayneoSensor.KpYaw.ToString("0.00");
             trackBarAccKp.ValueChanged += trackBarAccKp_ValueChanged;
             trackBarYawKp.ValueChanged += trackBarYawKp_ValueChanged;
+
+            // 卡尔曼滤波器只创建一次，保留跨帧状态；每帧重建会让滤波彻底失效
+            filterx = new KalmanFilter(t, r, p, 0.0);
+            filtery = new KalmanFilter(t, r, p, 0.0);
+            filterr = new KalmanFilter(t, r, p, 0.0);
+            // 抖动平滑默认值同样来自配置文件，滑条只改运行时生效值，不回写文件
+            trackBarSmooth.Value = Math.Min(trackBarSmooth.Maximum,
+                Math.Max(trackBarSmooth.Minimum, (int)Math.Round(rayneoSensor.SmoothMilliseconds)));
+            labelSmoothValue.Text = string.Format("{0:0}", trackBarSmooth.Value);
+            trackBarSmooth.ValueChanged += trackBarSmooth_ValueChanged;
+            smoothLastTicks = smoothWatch.ElapsedTicks;
 
             // Get the screen dimensions
             screenWidth = Screen.PrimaryScreen.Bounds.Width; // Gets the width of the primary screen
@@ -209,6 +231,11 @@ namespace PhoenixHeadTracker
             labelYawKpValue.Text = rayneoSensor.KpYaw.ToString("0.00");
         }
 
+        private void trackBarSmooth_ValueChanged(object sender, EventArgs e)
+        {
+            labelSmoothValue.Text = string.Format("{0:0}", trackBarSmooth.Value);
+        }
+
         private void timer1_Tick(object sender, EventArgs e)
         {
             // 校准反馈：校准期间按钮显示百分比、状态标签显示已用时间，结束后恢复
@@ -233,10 +260,29 @@ namespace PhoenixHeadTracker
             // 从 RayNeo 适配器读取积分后的欧拉角，顺序保持 arr[0]=Roll、arr[1]=Pitch、arr[2]=Yaw
             arr = rayneoSensor.GetEuler();
 
+            // 输出级一阶低通：按真实经过时间计算系数，平滑量由“抖动平滑 (ms)”滑条控制
+            long nowTicks = smoothWatch.ElapsedTicks;
+            double sampleDt = (double)(nowTicks - smoothLastTicks) / System.Diagnostics.Stopwatch.Frequency;
+            smoothLastTicks = nowTicks;
+            double smoothMs = trackBarSmooth.Value;
+            if (smoothMs > 0.0 && sampleDt > 0.0)
+            {
+                double alpha = 1.0 - Math.Exp(-sampleDt * 1000.0 / smoothMs);
+                smoothYaw += alpha * (arr[2] - smoothYaw);
+                smoothPitch += alpha * (arr[1] - smoothPitch);
+                smoothRoll += alpha * (arr[0] - smoothRoll);
+            }
+            else
+            {
+                smoothYaw = arr[2];
+                smoothPitch = arr[1];
+                smoothRoll = arr[0];
+            }
+
             // Calculate the x, y, and roll values based on screen size and user-defined speeds
-            x = (arr[2] * (screenWidthScale * screenWidthScale) / trackBarYawSpeed.Value);
-            y = (arr[1] * (screenHeightScale * screenHeightScale) / trackBarPitchSpeed.Value);
-            roll = (arr[0] * (screenRollScale * screenRollScale) / trackBarRollSpeed.Value);
+            x = (smoothYaw * (screenWidthScale * screenWidthScale) / trackBarYawSpeed.Value);
+            y = (smoothPitch * (screenHeightScale * screenHeightScale) / trackBarPitchSpeed.Value);
+            roll = (smoothRoll * (screenRollScale * screenRollScale) / trackBarRollSpeed.Value);
 
             // Map the calculated values to the xMapped, yMapped, and rollMapped variables
             xMapped = x;
@@ -269,11 +315,8 @@ namespace PhoenixHeadTracker
 
 
                 // Filter the degree changes for smoother rotation
-                filterx = new KalmanFilter(t, r, p, deltaX);
                 filteredValuex = filterx.Update(deltaX);
-                filtery = new KalmanFilter(t, r, p, deltaY);
                 filteredValuey = filtery.Update(deltaY);
-                filterr = new KalmanFilter(t, r, p, deltaRoll);
                 filteredValuer = filterr.Update(deltaRoll);
 
                 // Update the rotation variables with the filtered values
@@ -282,9 +325,10 @@ namespace PhoenixHeadTracker
                 rollRot += (double)filteredValuer ;
 
                 // Calculate the change in rotation
-                double deltaXRotation = arr[2] - lastXRot;
-                double deltaYRotation = arr[1] - lastYRot;
-                double deltaRollRotation = arr[0] - lastRollRot;
+                // 用平滑后的角度算补偿，避免原始噪声经 rotDistance 反馈重新注入输出
+                double deltaXRotation = smoothYaw - lastXRot;
+                double deltaYRotation = smoothPitch - lastYRot;
+                double deltaRollRotation = smoothRoll - lastRollRot;
 
                 // Calculate and update drift compensation
                 driftXCompensation += deltaXRotation * 0.01; // Adjust this factor as needed
@@ -292,22 +336,22 @@ namespace PhoenixHeadTracker
                 driftRollCompensation += deltaRollRotation * 0.01; // Adjust this factor as needed
 
                 // Update x, y, and roll rotation distances based on the previous values
-                double tempX2 = (xRot - arr[2]);
+                double tempX2 = (xRot - smoothYaw);
                 xRot += (rotDistanceYaw - tempX2) - driftXCompensation-FightDriftX;
 
 
-                double tempY2 = (yRot - arr[1]);
+                double tempY2 = (yRot - smoothPitch);
                 yRot += rotDistancePitch - tempY2 - driftYCompensation - FightDriftY; ;
 
-                double tempRoll2 = (rollRot - arr[0]);
+                double tempRoll2 = (rollRot - smoothRoll);
                 rollRot += rollDistanceRoll - tempRoll2 - driftRollCompensation - FightDriftRoll; ;
 
                 textBoxLog1.Text = string.Format("driftCompensation {0}\r\n", driftXCompensation);
 
                 // Store the current rotation for the next update
-                lastXRot = arr[2];
-                lastYRot = arr[1];
-                lastRollRot = arr[0];
+                lastXRot = smoothYaw;
+                lastYRot = smoothPitch;
+                lastRollRot = smoothRoll;
 
 
                 updateCount++;

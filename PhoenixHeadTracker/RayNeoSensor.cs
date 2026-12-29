@@ -33,6 +33,8 @@ namespace PhoenixHeadTracker
         private const double CalibrationSeconds = 1.5;
         // 校准所需的最小样本数，采样率异常时避免过早结束
         private const int CalibrationMinSamples = 60;
+        // 启动默认校正增益的配置文件，放在 exe 目录，只读，不随滑条拖动回写
+        private const string AhrsConfigFileName = "rayneo_ahrs_config.json";
 
         [StructLayout(LayoutKind.Sequential)]
         private struct HidDeviceInfo
@@ -110,6 +112,17 @@ namespace PhoenixHeadTracker
             public double HeadingDeg;
         }
 
+        [DataContract]
+        private sealed class AhrsConfig
+        {
+            [DataMember(Name = "kpAcc")]
+            public double KpAcc;
+            [DataMember(Name = "kpYaw")]
+            public double KpYaw;
+            [DataMember(Name = "smoothMs")]
+            public double? SmoothMs;
+        }
+
         private readonly object _sync = new object();
         private readonly List<byte> _buffer = new List<byte>(256);
         private readonly float[] _euler = new float[3];
@@ -125,6 +138,8 @@ namespace PhoenixHeadTracker
         private double[][] _magCorrection;
         private double _magInputScale = 50.0;
         private double _yawSign = 1.0;
+        // 输出级抖动平滑的启动默认时间常数，单位毫秒
+        private double _smoothMilliseconds = 50.0;
 
         private IntPtr _device = IntPtr.Zero;
         private Thread _readThread;
@@ -139,6 +154,51 @@ namespace PhoenixHeadTracker
 
         /// <summary>最近一次失败原因，供界面或日志显示。</summary>
         public string LastError { get; private set; }
+
+        public RayNeoSensor()
+        {
+            LoadAhrsDefaults();
+        }
+
+        /// <summary>
+        /// 读取 exe 目录下的 rayneo_ahrs_config.json 作为启动默认校正增益。
+        /// 文件缺失或数值越界时沿用代码内默认值；运行时拖动滑条不回写该文件。
+        /// </summary>
+        private void LoadAhrsDefaults()
+        {
+            try
+            {
+                string path = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, AhrsConfigFileName);
+                if (!File.Exists(path))
+                {
+                    return;
+                }
+
+                AhrsConfig config = ReadJson<AhrsConfig>(path);
+                if (config == null)
+                {
+                    return;
+                }
+
+                if (IsFinite(config.KpAcc) && config.KpAcc >= 0.05 && config.KpAcc <= 5.0)
+                {
+                    _ahrs.KpAcc = config.KpAcc;
+                }
+                if (IsFinite(config.KpYaw) && config.KpYaw >= 0.01 && config.KpYaw <= 5.0)
+                {
+                    _ahrs.KpYaw = config.KpYaw;
+                }
+                if (config.SmoothMs.HasValue && IsFinite(config.SmoothMs.Value) &&
+                    config.SmoothMs.Value >= 0.0 && config.SmoothMs.Value <= 1000.0)
+                {
+                    _smoothMilliseconds = config.SmoothMs.Value;
+                }
+            }
+            catch (Exception)
+            {
+                // 配置损坏时不影响启动，沿用代码内默认值
+            }
+        }
 
         /// <summary>数据流是否已建立。</summary>
         public bool IsRunning
@@ -176,6 +236,12 @@ namespace PhoenixHeadTracker
         {
             get { return _ahrs.KpYaw; }
             set { _ahrs.KpYaw = value; }
+        }
+
+        /// <summary>输出级抖动平滑的启动默认时间常数，单位毫秒，来自同一配置文件。</summary>
+        public double SmoothMilliseconds
+        {
+            get { return _smoothMilliseconds; }
         }
 
         /// <summary>
