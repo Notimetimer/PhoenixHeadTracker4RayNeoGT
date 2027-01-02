@@ -191,10 +191,16 @@ namespace PhoenixHeadTracker
             filterx = new KalmanFilter(t, r, p, 0.0);
             filtery = new KalmanFilter(t, r, p, 0.0);
             filterr = new KalmanFilter(t, r, p, 0.0);
-            // 抖动平滑默认值同样来自配置文件，滑条只改运行时生效值，不回写文件
+            // 抖动平滑默认值同样来自配置文件，三轴各自独立，滑条只改运行时生效值，不回写文件
             trackBarSmooth.Value = Math.Min(trackBarSmooth.Maximum,
-                Math.Max(trackBarSmooth.Minimum, (int)Math.Round(rayneoSensor.SmoothMilliseconds)));
+                Math.Max(trackBarSmooth.Minimum, (int)Math.Round(rayneoSensor.SmoothMillisecondsYaw)));
+            trackBarSmoothPitch.Value = Math.Min(trackBarSmoothPitch.Maximum,
+                Math.Max(trackBarSmoothPitch.Minimum, (int)Math.Round(rayneoSensor.SmoothMillisecondsPitch)));
+            trackBarSmoothRoll.Value = Math.Min(trackBarSmoothRoll.Maximum,
+                Math.Max(trackBarSmoothRoll.Minimum, (int)Math.Round(rayneoSensor.SmoothMillisecondsRoll)));
             labelSmoothValue.Text = string.Format("{0:0}", trackBarSmooth.Value);
+            labelSmoothPitchValue.Text = string.Format("{0:0}", trackBarSmoothPitch.Value);
+            labelSmoothRollValue.Text = string.Format("{0:0}", trackBarSmoothRoll.Value);
             trackBarSmooth.ValueChanged += trackBarSmooth_ValueChanged;
             smoothLastTicks = smoothWatch.ElapsedTicks;
 
@@ -236,6 +242,16 @@ namespace PhoenixHeadTracker
             labelSmoothValue.Text = string.Format("{0:0}", trackBarSmooth.Value);
         }
 
+        private void trackBarSmoothPitch_ValueChanged(object sender, EventArgs e)
+        {
+            labelSmoothPitchValue.Text = string.Format("{0:0}", trackBarSmoothPitch.Value);
+        }
+
+        private void trackBarSmoothRoll_ValueChanged(object sender, EventArgs e)
+        {
+            labelSmoothRollValue.Text = string.Format("{0:0}", trackBarSmoothRoll.Value);
+        }
+
         private void timer1_Tick(object sender, EventArgs e)
         {
             // 校准反馈：校准期间按钮显示百分比、状态标签显示已用时间，结束后恢复
@@ -260,17 +276,42 @@ namespace PhoenixHeadTracker
             // 从 RayNeo 适配器读取积分后的欧拉角，顺序保持 arr[0]=Roll、arr[1]=Pitch、arr[2]=Yaw
             arr = rayneoSensor.GetEuler();
 
-            // 输出级一阶低通：按真实经过时间计算系数，平滑量由“抖动平滑 (ms)”滑条控制
+            // 输出级一阶低通：按真实经过时间计算系数，平滑量由三轴各自的“平滑 (ms)”滑条控制
             long nowTicks = smoothWatch.ElapsedTicks;
             double sampleDt = (double)(nowTicks - smoothLastTicks) / System.Diagnostics.Stopwatch.Frequency;
             smoothLastTicks = nowTicks;
-            double smoothMs = trackBarSmooth.Value;
-            if (smoothMs > 0.0 && sampleDt > 0.0)
+            double smoothMsYaw = trackBarSmooth.Value;
+            double smoothMsPitch = trackBarSmoothPitch.Value;
+            double smoothMsRoll = trackBarSmoothRoll.Value;
+            if (sampleDt > 0.0)
             {
-                double alpha = 1.0 - Math.Exp(-sampleDt * 1000.0 / smoothMs);
-                smoothYaw += alpha * (arr[2] - smoothYaw);
-                smoothPitch += alpha * (arr[1] - smoothPitch);
-                smoothRoll += alpha * (arr[0] - smoothRoll);
+                if (smoothMsYaw > 0.0)
+                {
+                    double alphaYaw = 1.0 - Math.Exp(-sampleDt * 1000.0 / smoothMsYaw);
+                    smoothYaw += alphaYaw * (arr[2] - smoothYaw);
+                }
+                else
+                {
+                    smoothYaw = arr[2];
+                }
+                if (smoothMsPitch > 0.0)
+                {
+                    double alphaPitch = 1.0 - Math.Exp(-sampleDt * 1000.0 / smoothMsPitch);
+                    smoothPitch += alphaPitch * (arr[1] - smoothPitch);
+                }
+                else
+                {
+                    smoothPitch = arr[1];
+                }
+                if (smoothMsRoll > 0.0)
+                {
+                    double alphaRoll = 1.0 - Math.Exp(-sampleDt * 1000.0 / smoothMsRoll);
+                    smoothRoll += alphaRoll * (arr[0] - smoothRoll);
+                }
+                else
+                {
+                    smoothRoll = arr[0];
+                }
             }
             else
             {

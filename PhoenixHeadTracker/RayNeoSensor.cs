@@ -119,8 +119,12 @@ namespace PhoenixHeadTracker
             public double KpAcc;
             [DataMember(Name = "kpYaw")]
             public double KpYaw;
-            [DataMember(Name = "smoothMs")]
-            public double? SmoothMs;
+            [DataMember(Name = "smoothMsYaw")]
+            public double? SmoothMsYaw;
+            [DataMember(Name = "smoothMsPitch")]
+            public double? SmoothMsPitch;
+            [DataMember(Name = "smoothMsRoll")]
+            public double? SmoothMsRoll;
         }
 
         private readonly object _sync = new object();
@@ -138,8 +142,10 @@ namespace PhoenixHeadTracker
         private double[][] _magCorrection;
         private double _magInputScale = 50.0;
         private double _yawSign = 1.0;
-        // 输出级抖动平滑的启动默认时间常数，单位毫秒
-        private double _smoothMilliseconds = 50.0;
+        // 输出级抖动平滑的启动默认时间常数，单位毫秒，三轴各自独立
+        private double _smoothMillisecondsYaw = 50.0;
+        private double _smoothMillisecondsPitch = 50.0;
+        private double _smoothMillisecondsRoll = 50.0;
 
         private IntPtr _device = IntPtr.Zero;
         private Thread _readThread;
@@ -188,10 +194,20 @@ namespace PhoenixHeadTracker
                 {
                     _ahrs.KpYaw = config.KpYaw;
                 }
-                if (config.SmoothMs.HasValue && IsFinite(config.SmoothMs.Value) &&
-                    config.SmoothMs.Value >= 0.0 && config.SmoothMs.Value <= 1000.0)
+                if (config.SmoothMsYaw.HasValue && IsFinite(config.SmoothMsYaw.Value) &&
+                    config.SmoothMsYaw.Value >= 0.0 && config.SmoothMsYaw.Value <= 1000.0)
                 {
-                    _smoothMilliseconds = config.SmoothMs.Value;
+                    _smoothMillisecondsYaw = config.SmoothMsYaw.Value;
+                }
+                if (config.SmoothMsPitch.HasValue && IsFinite(config.SmoothMsPitch.Value) &&
+                    config.SmoothMsPitch.Value >= 0.0 && config.SmoothMsPitch.Value <= 1000.0)
+                {
+                    _smoothMillisecondsPitch = config.SmoothMsPitch.Value;
+                }
+                if (config.SmoothMsRoll.HasValue && IsFinite(config.SmoothMsRoll.Value) &&
+                    config.SmoothMsRoll.Value >= 0.0 && config.SmoothMsRoll.Value <= 1000.0)
+                {
+                    _smoothMillisecondsRoll = config.SmoothMsRoll.Value;
                 }
             }
             catch (Exception)
@@ -238,10 +254,22 @@ namespace PhoenixHeadTracker
             set { _ahrs.KpYaw = value; }
         }
 
-        /// <summary>输出级抖动平滑的启动默认时间常数，单位毫秒，来自同一配置文件。</summary>
-        public double SmoothMilliseconds
+        /// <summary>偏航轴输出级抖动平滑的启动默认时间常数，单位毫秒。</summary>
+        public double SmoothMillisecondsYaw
         {
-            get { return _smoothMilliseconds; }
+            get { return _smoothMillisecondsYaw; }
+        }
+
+        /// <summary>俯仰轴输出级抖动平滑的启动默认时间常数，单位毫秒。</summary>
+        public double SmoothMillisecondsPitch
+        {
+            get { return _smoothMillisecondsPitch; }
+        }
+
+        /// <summary>横滚轴输出级抖动平滑的启动默认时间常数，单位毫秒。</summary>
+        public double SmoothMillisecondsRoll
+        {
+            get { return _smoothMillisecondsRoll; }
         }
 
         /// <summary>

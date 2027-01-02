@@ -106,9 +106,17 @@
             this.labelSmooth = new System.Windows.Forms.Label();
             this.trackBarSmooth = new System.Windows.Forms.TrackBar();
             this.labelSmoothValue = new System.Windows.Forms.Label();
+            this.labelSmoothPitch = new System.Windows.Forms.Label();
+            this.trackBarSmoothPitch = new System.Windows.Forms.TrackBar();
+            this.labelSmoothPitchValue = new System.Windows.Forms.Label();
+            this.labelSmoothRoll = new System.Windows.Forms.Label();
+            this.trackBarSmoothRoll = new System.Windows.Forms.TrackBar();
+            this.labelSmoothRollValue = new System.Windows.Forms.Label();
             ((System.ComponentModel.ISupportInitialize)(this.trackBarAccKp)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.trackBarYawKp)).BeginInit();
             ((System.ComponentModel.ISupportInitialize)(this.trackBarSmooth)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.trackBarSmoothPitch)).BeginInit();
+            ((System.ComponentModel.ISupportInitialize)(this.trackBarSmoothRoll)).BeginInit();
             this.groupBoxKp.SuspendLayout();
             this.groupBoxOpentrack = new System.Windows.Forms.GroupBox();
             this.label16 = new System.Windows.Forms.Label();
@@ -179,7 +187,7 @@
             // textBoxMouseLocation
             // 
             this.textBoxMouseLocation.BackColor = System.Drawing.SystemColors.ControlLight;
-            this.textBoxMouseLocation.Location = new System.Drawing.Point(232, 579);
+            this.textBoxMouseLocation.Location = new System.Drawing.Point(232, 639);
             this.textBoxMouseLocation.Name = "textBoxMouseLocation";
             this.textBoxMouseLocation.ReadOnly = true;
             this.textBoxMouseLocation.Size = new System.Drawing.Size(221, 20);
@@ -188,7 +196,7 @@
             // label4
             // 
             this.label4.AutoSize = true;
-            this.label4.Location = new System.Drawing.Point(143, 584);
+            this.label4.Location = new System.Drawing.Point(143, 644);
             this.label4.Name = "label4";
             this.label4.Size = new System.Drawing.Size(83, 13);
             this.label4.TabIndex = 9;
@@ -295,7 +303,7 @@
             // linkLabel1
             // 
             this.linkLabel1.AutoSize = true;
-            this.linkLabel1.Location = new System.Drawing.Point(726, 580);
+            this.linkLabel1.Location = new System.Drawing.Point(726, 640);
             this.linkLabel1.Name = "linkLabel1";
             this.linkLabel1.Size = new System.Drawing.Size(108, 13);
             this.linkLabel1.TabIndex = 21;
@@ -305,7 +313,7 @@
             // 
             // textBoxLog1
             // 
-            this.textBoxLog1.Location = new System.Drawing.Point(469, 573);
+            this.textBoxLog1.Location = new System.Drawing.Point(469, 633);
             this.textBoxLog1.Multiline = true;
             this.textBoxLog1.Name = "textBoxLog1";
             this.textBoxLog1.ReadOnly = true;
@@ -374,7 +382,7 @@
             // buttonReset
             // 
             this.buttonReset.Enabled = false;
-            this.buttonReset.Location = new System.Drawing.Point(513, 575);
+            this.buttonReset.Location = new System.Drawing.Point(513, 635);
             this.buttonReset.Name = "buttonReset";
             this.buttonReset.Size = new System.Drawing.Size(67, 26);
             this.buttonReset.TabIndex = 30;
@@ -425,9 +433,12 @@
             this.groupBox1.Controls.Add(this.labelRawYaw);
             this.groupBox1.Controls.Add(this.textBoxYawTrackValue);
             this.groupBox1.Controls.Add(this.pictureBox1);
+            this.groupBox1.Controls.Add(this.labelSmooth);
+            this.groupBox1.Controls.Add(this.trackBarSmooth);
+            this.groupBox1.Controls.Add(this.labelSmoothValue);
             this.groupBox1.Location = new System.Drawing.Point(5, 100);
             this.groupBox1.Name = "groupBox1";
-            this.groupBox1.Size = new System.Drawing.Size(221, 466);
+            this.groupBox1.Size = new System.Drawing.Size(221, 532);
             this.groupBox1.TabIndex = 34;
             this.groupBox1.TabStop = false;
             this.groupBox1.Text = "Yaw";
@@ -533,9 +544,12 @@
             this.groupBox2.Controls.Add(this.labelRawPitch);
             this.groupBox2.Controls.Add(this.textBoxPitchTrackValue);
             this.groupBox2.Controls.Add(this.pictureBox2);
+            this.groupBox2.Controls.Add(this.labelSmoothPitch);
+            this.groupBox2.Controls.Add(this.trackBarSmoothPitch);
+            this.groupBox2.Controls.Add(this.labelSmoothPitchValue);
             this.groupBox2.Location = new System.Drawing.Point(232, 100);
             this.groupBox2.Name = "groupBox2";
-            this.groupBox2.Size = new System.Drawing.Size(221, 466);
+            this.groupBox2.Size = new System.Drawing.Size(221, 532);
             this.groupBox2.TabIndex = 35;
             this.groupBox2.TabStop = false;
             this.groupBox2.Text = "Pitch";
@@ -641,9 +655,12 @@
             this.groupBox3.Controls.Add(this.trackBarRollSpeed);
             this.groupBox3.Controls.Add(this.textBoxRollTrackValue);
             this.groupBox3.Controls.Add(this.pictureBox3);
+            this.groupBox3.Controls.Add(this.labelSmoothRoll);
+            this.groupBox3.Controls.Add(this.trackBarSmoothRoll);
+            this.groupBox3.Controls.Add(this.labelSmoothRollValue);
             this.groupBox3.Location = new System.Drawing.Point(459, 100);
             this.groupBox3.Name = "groupBox3";
-            this.groupBox3.Size = new System.Drawing.Size(221, 466);
+            this.groupBox3.Size = new System.Drawing.Size(221, 532);
             this.groupBox3.TabIndex = 36;
             this.groupBox3.TabStop = false;
             this.groupBox3.Text = "Roll";
@@ -799,7 +816,7 @@
             // linkLabel2
             // 
             this.linkLabel2.AutoSize = true;
-            this.linkLabel2.Location = new System.Drawing.Point(586, 580);
+            this.linkLabel2.Location = new System.Drawing.Point(586, 640);
             this.linkLabel2.Name = "linkLabel2";
             this.linkLabel2.Size = new System.Drawing.Size(134, 13);
             this.linkLabel2.TabIndex = 43;
@@ -811,7 +828,7 @@
             // 
             this.linkLabel3.AutoSize = true;
             this.linkLabel3.Font = new System.Drawing.Font("Microsoft Sans Serif", 9.75F, System.Drawing.FontStyle.Regular, System.Drawing.GraphicsUnit.Point, ((byte)(0)));
-            this.linkLabel3.Location = new System.Drawing.Point(9, 582);
+            this.linkLabel3.Location = new System.Drawing.Point(9, 642);
             this.linkLabel3.Name = "linkLabel3";
             this.linkLabel3.Size = new System.Drawing.Size(103, 16);
             this.linkLabel3.TabIndex = 44;
@@ -873,12 +890,9 @@
             this.groupBoxKp.Controls.Add(this.labelYawKp);
             this.groupBoxKp.Controls.Add(this.trackBarYawKp);
             this.groupBoxKp.Controls.Add(this.labelYawKpValue);
-            this.groupBoxKp.Controls.Add(this.labelSmooth);
-            this.groupBoxKp.Controls.Add(this.trackBarSmooth);
-            this.groupBoxKp.Controls.Add(this.labelSmoothValue);
-            this.groupBoxKp.Location = new System.Drawing.Point(5, 600);
+            this.groupBoxKp.Location = new System.Drawing.Point(5, 664);
             this.groupBoxKp.Name = "groupBoxKp";
-            this.groupBoxKp.Size = new System.Drawing.Size(848, 115);
+            this.groupBoxKp.Size = new System.Drawing.Size(848, 80);
             this.groupBoxKp.TabIndex = 51;
             this.groupBoxKp.TabStop = false;
             this.groupBoxKp.Text = "姿态校正强度（1/时间常数）";
@@ -944,18 +958,18 @@
             // labelSmooth
             // 
             this.labelSmooth.AutoSize = true;
-            this.labelSmooth.Location = new System.Drawing.Point(14, 76);
+            this.labelSmooth.Location = new System.Drawing.Point(10, 464);
             this.labelSmooth.Name = "labelSmooth";
             this.labelSmooth.Size = new System.Drawing.Size(89, 12);
             this.labelSmooth.TabIndex = 6;
-            this.labelSmooth.Text = "抖动平滑 (ms)";
+            this.labelSmooth.Text = "Yaw Filter";
             // 
             // trackBarSmooth
             // 
-            this.trackBarSmooth.Location = new System.Drawing.Point(110, 66);
-            this.trackBarSmooth.Maximum = 150;
+            this.trackBarSmooth.Location = new System.Drawing.Point(10, 482);
+            this.trackBarSmooth.Maximum = 200;
             this.trackBarSmooth.Name = "trackBarSmooth";
-            this.trackBarSmooth.Size = new System.Drawing.Size(220, 45);
+            this.trackBarSmooth.Size = new System.Drawing.Size(200, 45);
             this.trackBarSmooth.TabIndex = 7;
             this.trackBarSmooth.TickFrequency = 10;
             this.trackBarSmooth.Value = 50;
@@ -964,11 +978,69 @@
             // labelSmoothValue
             // 
             this.labelSmoothValue.AutoSize = true;
-            this.labelSmoothValue.Location = new System.Drawing.Point(338, 76);
+            this.labelSmoothValue.Location = new System.Drawing.Point(183, 464);
             this.labelSmoothValue.Name = "labelSmoothValue";
             this.labelSmoothValue.Size = new System.Drawing.Size(35, 12);
             this.labelSmoothValue.TabIndex = 8;
             this.labelSmoothValue.Text = "50";
+            // 
+            // labelSmoothPitch
+            // 
+            this.labelSmoothPitch.AutoSize = true;
+            this.labelSmoothPitch.Location = new System.Drawing.Point(10, 464);
+            this.labelSmoothPitch.Name = "labelSmoothPitch";
+            this.labelSmoothPitch.Size = new System.Drawing.Size(89, 12);
+            this.labelSmoothPitch.TabIndex = 9;
+            this.labelSmoothPitch.Text = "Pitch Filter";
+            // 
+            // trackBarSmoothPitch
+            // 
+            this.trackBarSmoothPitch.Location = new System.Drawing.Point(10, 482);
+            this.trackBarSmoothPitch.Maximum = 200;
+            this.trackBarSmoothPitch.Name = "trackBarSmoothPitch";
+            this.trackBarSmoothPitch.Size = new System.Drawing.Size(200, 45);
+            this.trackBarSmoothPitch.TabIndex = 10;
+            this.trackBarSmoothPitch.TickFrequency = 10;
+            this.trackBarSmoothPitch.Value = 50;
+            this.trackBarSmoothPitch.ValueChanged += new System.EventHandler(this.trackBarSmoothPitch_ValueChanged);
+            // 
+            // labelSmoothPitchValue
+            // 
+            this.labelSmoothPitchValue.AutoSize = true;
+            this.labelSmoothPitchValue.Location = new System.Drawing.Point(183, 464);
+            this.labelSmoothPitchValue.Name = "labelSmoothPitchValue";
+            this.labelSmoothPitchValue.Size = new System.Drawing.Size(35, 12);
+            this.labelSmoothPitchValue.TabIndex = 11;
+            this.labelSmoothPitchValue.Text = "50";
+            // 
+            // labelSmoothRoll
+            // 
+            this.labelSmoothRoll.AutoSize = true;
+            this.labelSmoothRoll.Location = new System.Drawing.Point(10, 464);
+            this.labelSmoothRoll.Name = "labelSmoothRoll";
+            this.labelSmoothRoll.Size = new System.Drawing.Size(89, 12);
+            this.labelSmoothRoll.TabIndex = 12;
+            this.labelSmoothRoll.Text = "Roll Filter";
+            // 
+            // trackBarSmoothRoll
+            // 
+            this.trackBarSmoothRoll.Location = new System.Drawing.Point(10, 482);
+            this.trackBarSmoothRoll.Maximum = 200;
+            this.trackBarSmoothRoll.Name = "trackBarSmoothRoll";
+            this.trackBarSmoothRoll.Size = new System.Drawing.Size(200, 45);
+            this.trackBarSmoothRoll.TabIndex = 13;
+            this.trackBarSmoothRoll.TickFrequency = 10;
+            this.trackBarSmoothRoll.Value = 50;
+            this.trackBarSmoothRoll.ValueChanged += new System.EventHandler(this.trackBarSmoothRoll_ValueChanged);
+            // 
+            // labelSmoothRollValue
+            // 
+            this.labelSmoothRollValue.AutoSize = true;
+            this.labelSmoothRollValue.Location = new System.Drawing.Point(183, 464);
+            this.labelSmoothRollValue.Name = "labelSmoothRollValue";
+            this.labelSmoothRollValue.Size = new System.Drawing.Size(35, 12);
+            this.labelSmoothRollValue.TabIndex = 14;
+            this.labelSmoothRollValue.Text = "50";
             // 
             // groupBoxOpentrack
             // 
@@ -1113,7 +1185,7 @@
             // 
             // Form1
             // 
-            this.ClientSize = new System.Drawing.Size(862, 730);
+            this.ClientSize = new System.Drawing.Size(862, 754);
             this.Controls.Add(this.groupBoxKp);
             this.Controls.Add(this.groupBox4);
             this.Controls.Add(this.buttonReset);
@@ -1161,6 +1233,8 @@
             ((System.ComponentModel.ISupportInitialize)(this.trackBarAccKp)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.trackBarYawKp)).EndInit();
             ((System.ComponentModel.ISupportInitialize)(this.trackBarSmooth)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.trackBarSmoothPitch)).EndInit();
+            ((System.ComponentModel.ISupportInitialize)(this.trackBarSmoothRoll)).EndInit();
             this.groupBoxKp.ResumeLayout(false);
             this.groupBoxKp.PerformLayout();
             this.ResumeLayout(false);
@@ -1240,6 +1314,12 @@
         private System.Windows.Forms.Label labelSmooth;
         private System.Windows.Forms.TrackBar trackBarSmooth;
         private System.Windows.Forms.Label labelSmoothValue;
+        private System.Windows.Forms.Label labelSmoothPitch;
+        private System.Windows.Forms.TrackBar trackBarSmoothPitch;
+        private System.Windows.Forms.Label labelSmoothPitchValue;
+        private System.Windows.Forms.Label labelSmoothRoll;
+        private System.Windows.Forms.TrackBar trackBarSmoothRoll;
+        private System.Windows.Forms.Label labelSmoothRollValue;
         private System.Windows.Forms.GroupBox groupBoxOpentrack;
         private System.Windows.Forms.Label label14;
         private System.Windows.Forms.TextBox textBoxPort;

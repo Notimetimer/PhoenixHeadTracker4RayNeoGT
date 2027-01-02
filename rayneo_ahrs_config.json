@@ -1,5 +1,7 @@
 {
   "kpAcc": 0.95,
   "kpYaw": 1.2,
-  "smoothMs": 50
+  "smoothMsYaw": 15,
+  "smoothMsPitch": 15,
+  "smoothMsRoll": 15
 }
